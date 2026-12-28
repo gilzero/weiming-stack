@@ -41,7 +41,7 @@
   },
   "wechat-miniprogram-native": {
     "repository": "gilzero/wechat-miniprogram-native",
-    "revision": "5d4b7ddeed087085a1e4513c094624324ee7def9",
+    "revision": "20a8f3cab4a31f86ec2375cfbf2df36e2e72fa90",
     "path": "."
   },
   "weixin-game": {

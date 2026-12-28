@@ -12,6 +12,10 @@
 // requestVirtualPayment, requirePrivacyAuthorize and getPrivacySetting never return a
 // promise (await gives no response; wrap them in a Promise), and wx.navigateBack fails
 // when the page stack holds one page.
+// getAccountInfoSync defaults to a develop build. Override results.getAccountInfoSync
+// with { miniProgram: { envVersion: 'release' } } to exercise release behavior.
+// requestSubscribeMessage checks template ID types and count. Supply the per-ID
+// statuses in results.requestSubscribeMessage to simulate user choices.
 //
 // Several pages can be loaded together: each keeps its own wx, calls and storage, and they
 // share required modules as in a real app. Call resetModules() (or pass fresh: true) to
@@ -50,9 +54,20 @@ function createTask() {
 }
 
 class MockFailure {
-  constructor(reason) {
+  constructor(reason, errCode) {
     this.reason = reason
+    this.errCode = errCode
   }
+}
+
+function checkSubscriptionTemplates({ tmplIds }) {
+  if (tmplIds == null || (Array.isArray(tmplIds) && !tmplIds.length)) {
+    return new MockFailure('TmplIds can\'t be empty', 10001)
+  }
+  if (!Array.isArray(tmplIds) || tmplIds.some((id) => typeof id !== 'string')) {
+    return new MockFailure('Invalid template id', 10004)
+  }
+  if (tmplIds.length > 5) return new MockFailure('Templates count out of max bounds', 20003)
 }
 
 function setPath(target, keyPath, value) {
@@ -89,6 +104,7 @@ function loadPage(pageFile, options = {}) {
     const outcome = failing.has(name) ? new MockFailure('mocked') : action?.(arg)
     if (outcome instanceof MockFailure) {
       const error = { errMsg: `${name}:fail ${outcome.reason}` }
+      if (outcome.errCode !== undefined) error.errCode = outcome.errCode
       arg.fail?.(error)
       arg.complete?.(error)
       return usesCallbacks ? callbackOnlyReturn : Promise.reject(error)
@@ -113,10 +129,14 @@ function loadPage(pageFile, options = {}) {
     ),
     setStorage: asyncCall('setStorage', ({ key, data }) => void storage.set(key, data)),
     removeStorage: asyncCall('removeStorage', ({ key }) => void storage.delete(key)),
+    requestSubscribeMessage: asyncCall('requestSubscribeMessage', checkSubscriptionTemplates),
     navigateBack: asyncCall('navigateBack', () =>
       (options.stack ?? 1) <= 1 ? new MockFailure('cannot navigate back at first page') : undefined
     ),
     ...Object.fromEntries(SYNC_OBJECT_APIS.map((name) => [name, syncCall(name, () => ({ ...results[name] }))])),
+    getAccountInfoSync: syncCall('getAccountInfoSync', () =>
+      structuredClone(results.getAccountInfoSync ?? { miniProgram: { envVersion: 'develop' } })
+    ),
     getAppBaseInfo: syncCall('getAppBaseInfo', () => ({ SDKVersion: sdkVersion })),
     getSystemInfoSync: syncCall('getSystemInfoSync', () => ({ SDKVersion: sdkVersion })),
     canIUse: syncCall('canIUse', () => true),

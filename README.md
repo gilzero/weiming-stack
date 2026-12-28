@@ -69,6 +69,6 @@ Project links use absolute paths on this machine. Keep those links and backups o
 
 Edit the files under `skills/` here. Linked installations see your changes when the host reloads. Rerun `./setup` to register added skills. Uninstall before moving the checkout. The package contains copies of its original sources and never pulls from them automatically.
 
-In the source repository, with `uv`, Python 3.12, Bash, Make and unzip available, run `make qc` to validate the stack or `make package` to produce a tested ZIP under `dist/`. The archive contains the installer, manifests, guides, provenance and runtime resources. It excludes developer tooling and the virtual environment.
+In the source repository, with `uv`, Python 3.12, Bun, Bash, Make and unzip available, run `make qc` to validate the stack or `make package` to produce a tested ZIP under `dist/`. The archive contains the installer, manifests, guides, provenance and runtime resources. It excludes developer tooling and the virtual environment.
 
 See [NOTICE.md](NOTICE.md) for origin and reuse terms. Keep this collection private.
