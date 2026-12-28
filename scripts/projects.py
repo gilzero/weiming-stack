@@ -144,6 +144,7 @@ def main() -> None:
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument("--sync", action="store_true")
     operation.add_argument("--check", action="store_true")
+    operation.add_argument("--managed", action="store_true", help="Only check registered siblings")
     parser.add_argument("--root", type=Path, default=ROOT.parent)
     parser.add_argument("--project", choices=sorted(CONSUMERS))
     args = parser.parse_args()
@@ -152,6 +153,8 @@ def main() -> None:
     for name in [args.project] if args.project else CONSUMERS:
         repo = home / name
         if not repo.exists() and not args.project:
+            continue
+        if args.managed and not (repo / LOCK).exists():
             continue
         plans[repo] = plan(repo)
     if not plans:
@@ -176,4 +179,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SyncConflict as exc:
+        raise SystemExit(str(exc)) from exc

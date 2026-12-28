@@ -10,7 +10,7 @@ qc:
 	uv run --locked ruff format scripts tests
 	uv run --locked mypy
 	uv run --locked python -m scripts.checksums
-	@for cmd in setup doctor upgrade install; do bash -n "$$cmd" || exit 1; done
+	@for cmd in setup doctor upgrade install projects; do bash -n "$$cmd" || exit 1; done
 	./doctor --bundle
 	uv run --locked python -m unittest discover -s tests -v
 	$(MAKE) evaluations

@@ -129,6 +129,24 @@ class MaintenanceTests(unittest.TestCase):
                 plan(repo)
             self.assertEqual(file.read_text(), "user changes")
 
+    def test_doctor_checks_only_registered_siblings(self) -> None:
+        stack = self.folder / "stack"
+        stack.mkdir()
+        for file in files(ROOT):
+            out = stack / file.relative_to(ROOT)
+            out.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copy(file, out)
+        checker = stack / "projects"
+        checker.write_text('#!/bin/sh\ntest "$1" = --managed || exit 2\nexit 9\n')
+        checker.chmod(0o755)
+        subprocess.run([stack / "setup"], env=self.env, check=True, capture_output=True)
+        subprocess.run([stack / "doctor"], env=self.env, check=True, capture_output=True)
+        project = self.folder / "case-agent"
+        project.mkdir()
+        (project / ".weiming-stack.json").write_text("{}")
+        probe = subprocess.run([stack / "doctor"], env=self.env, check=False, capture_output=True)
+        self.assertEqual(probe.returncode, 9)
+
     def test_prompt_suites(self) -> None:
         suites = list((ROOT / "evals").glob("*/evals.json"))
         self.assertGreaterEqual(len(suites), 8)

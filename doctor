@@ -48,3 +48,12 @@ printf '%s\n' "$status" | awk '
       exit 1
     }
   }'
+if [[ -x "$root/projects" ]]; then
+  for lock in "$root"/../*/.weiming-stack.json; do
+    if [[ -f $lock ]]; then
+      command -v uv >/dev/null || { echo "Install uv to check managed projects" >&2; exit 1; }
+      "$root/projects" --managed
+      break
+    fi
+  done
+fi

@@ -91,7 +91,7 @@ Project links use absolute paths on this machine. Keep those links and backups o
 
 `./upgrade` fetches main, validates the candidate in a temporary folder, fast-forwards a clean checkout and links new skills. It stops on local changes or diverged history. Use the same `--host` or `--project` options as setup for a narrower install. A ZIP has no Git history. For that installation, uninstall its links before replacing the folder.
 
-`./doctor` checks runtime checksums, shell syntax, skill names and both hosts. Use `--bundle` to check only package contents. If a destination has an independent installation, review it with `./setup --adopt --dry-run`.
+`./doctor` checks runtime checksums, shell syntax, skill names and both hosts. A Git checkout also checks registered sibling projects through uv. Resolve any reported drift before relying on an app snapshot. Use `--bundle` to check only package contents. If a destination has an independent installation, review it with `./setup --adopt --dry-run`.
 
 ## Project snapshots
 
