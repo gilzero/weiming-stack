@@ -1,6 +1,6 @@
 # Weiming Stack
 
-Keep this collection private. Check [NOTICE.md](NOTICE.md) before distributing any part of it.
+This repository is public. Keep credentials, app data and private fixtures out of commits and release assets. Preserve [component notices](NOTICE.md).
 
 - The editable skills live under `skills/<name>/`. Resolve scripts and references from the loaded skill. Use project paths only for files owned by the target project.
 - Keep the command stable across folder name, YAML frontmatter, `agents/openai.yaml`, the README and the [guide](skills/weiming-stack/SKILL.md). Preserve each skill's license and provenance in `sources.json`.
@@ -11,4 +11,4 @@ Keep this collection private. Check [NOTICE.md](NOTICE.md) before distributing a
 
 - The stack owns the six project snapshots listed by `scripts/projects.py`. Compare with `./projects` and apply reviewed changes via `./projects --sync`. Preserve the host marker and schema in Case Agent exports.
 - Keep restored regression suites under `evals/` and `tests/`. Keep fixtures synthetic. Never send release requests or use production credentials in tests.
-- Run diagnostics with `./doctor`. The tag workflow is for private stack ZIP releases only. It cannot release an app.
+- Run diagnostics with `./doctor`. The tag workflow is for stack ZIP releases only. It cannot release an app.

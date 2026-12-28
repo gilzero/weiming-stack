@@ -4,27 +4,30 @@
 
 Fifteen skills for building Apple and WeChat apps, releasing Apple and Android builds, designing for foldables, and working with evidence. One command installs them alongside [weiming-stack](skills/weiming-stack/SKILL.md), a guide that picks the right starting point for a task.
 
-## Install
+## Install with npx
 
-On a Mac with Git and GitHub CLI signed in to an account with access to the private repository, run this one command. It clones into `~/gilzero.dev/weiming-stack` and links both hosts. You can inspect [the installer](https://github.com/gilzero/weiming-stack/blob/main/install) first.
-
-```bash
-gh api -H 'Accept: application/vnd.github.raw+json' repos/gilzero/weiming-stack/contents/install | bash
-```
-
-For an explicit checkout, choose a permanent parent directory and run these commands.
-
-```bash
-gh repo clone gilzero/weiming-stack
-cd weiming-stack
-./setup
-```
-
-If you already have the repository or unzipped a release, run the following command from its root.
+With Node.js and Git installed, run the [Skills CLI](https://github.com/vercel-labs/skills) and choose the skills and agents you want. No GitHub account is required.
 
 ```sh
-./setup
+npx skills add gilzero/weiming-stack
 ```
+
+Install all 16 entries globally for Codex and Claude Code without prompts.
+
+```sh
+npx skills add gilzero/weiming-stack --skill '*' -g -a codex claude-code -y
+```
+
+To preview the catalog or install just one skill, use one of these commands.
+
+```sh
+npx skills add gilzero/weiming-stack --list
+npx skills add gilzero/weiming-stack --skill apple-release -g -a codex -y
+```
+
+Bun users can replace `npx` with `bunx`. Use `npx skills check` to check for updates and `npx skills update` to update CLI-managed skills. Choose one installation method per agent to keep your links consistent.
+
+## Try it
 
 Open a new Codex or Claude Code session. Try one of these requests.
 
@@ -32,13 +35,25 @@ Open a new Codex or Claude Code session. Try one of these requests.
 
 > /apple-product-page-assets Make a local proof of the iPhone gallery. Stop before upload.
 
-> $weiming-stack:research-brief Compare the two reports and flag which conclusions depend on different sample sizes.
+> Use research-brief to compare the two reports and flag which conclusions depend on different sample sizes.
 
-In Codex, type `$` and select a skill. With this folder name, Codex 0.180 lists linked skills under `weiming-stack:`, including `$weiming-stack:apple-hig-native` and the guide `$weiming-stack:weiming-stack`. Independent installations can still appear under short names. In Claude Code, use `/skill-name` with the direct install. You can also describe the task in plain language.
+In Codex, type `$` and select a skill. CLI installs can appear under short names such as `$apple-hig-native`. Linked checkouts can appear as `$weiming-stack:apple-hig-native`. In Claude Code, use `/skill-name` with the direct install. You can also describe the task in plain language.
+
+## Install from a Git checkout
+
+Choose this method to edit skills or use `./upgrade` and `./doctor`. Keep the folder in a permanent location.
+
+```sh
+git clone https://github.com/gilzero/weiming-stack.git
+cd weiming-stack
+./setup
+```
+
+If you downloaded the [latest ZIP](https://github.com/gilzero/weiming-stack/releases/latest), extract it and run `./setup` from its root.
 
 Setup uses Bash and symlinks. It needs no network, API keys or package installation. Individual skills may need Xcode, Bun, Python, WeChat DevTools or access to the relevant service.
 
-## Already have some of these skills?
+### Existing installations
 
 The default install fills gaps and keeps independent copies. To manage every skill from this folder, preview the switch and then adopt the existing installations.
 
@@ -81,7 +96,7 @@ Project links use absolute paths on this machine. Keep those links and backups o
 | Propose document edits backed by new evidence | [evidence-update](skills/evidence-update/SKILL.md) |
 | Verify a café branch and maintain city guides | [specialty-coffee-atlas](skills/specialty-coffee-atlas/SKILL.md) |
 
-## Routine maintenance
+## Checkout maintenance
 
 ```bash
 ./upgrade
@@ -107,6 +122,6 @@ Each project records its generated file hashes in `.weiming-stack.json`. Review 
 
 Use Python 3.12 through uv, Bun, Make, Bash, unzip, FFmpeg and ffprobe. Run `make lock` after reviewing runtime edits, then `make package` to validate and build the ZIP. See `evals/README.md` in the source checkout. The ZIP contains runtime files only.
 
-Pull requests and main pushes run GitHub Actions checks and produce a private artifact. To release, align the project and plugin versions, wait for green checks, then push the matching `vX.Y.Z` tag. The release job publishes the tested ZIP and a checksum file. Verify a download with `shasum -a 256 -c SHA256SUMS` beside the ZIP.
+Pull requests and main pushes run GitHub Actions checks and produce a ZIP artifact. To release, align the project and plugin versions, wait for green checks, then push the matching `vX.Y.Z` tag. The release job publishes the tested ZIP and a checksum file. Verify a download with `shasum -a 256 -c SHA256SUMS` beside the ZIP.
 
-See [NOTICE.md](NOTICE.md) for origin and reuse terms. Keep this collection private.
+Anyone can download, install and use the skills. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) for component terms and attribution.

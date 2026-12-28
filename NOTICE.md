@@ -1,6 +1,6 @@
 # Sources and reuse
 
-Weiming Stack is a private collection maintained by Weiming Chen. Each component retains its existing terms. The collection grants no additional distribution rights. In particular, [Apple AR](skills/apple-ar/LICENSE) reserves all rights.
+Weiming Chen maintains Weiming Stack. Anyone may download, install and use the collection or its individual skills. See the [stack license](LICENSE) and the [Apple AR notice](skills/apple-ar/LICENSE). Components carrying an MIT license retain those terms.
 
 [The source inventory](sources.json) records the original repository, revision and directory for imports. Apple Release and Android Release are native to this stack. This package carries its own copies. Original MIT notices are included in the applicable skill directories.
 
