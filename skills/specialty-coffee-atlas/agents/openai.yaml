@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Specialty Coffee Atlas"
+  short_description: "Verify cafés and maintain city guides"
+  default_prompt: "Use $specialty-coffee-atlas to verify whether this branch qualifies for the city guide."

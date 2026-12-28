@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# @file: setup
+# @desc: Manage Weiming Stack skill links
+set -euo pipefail
+
+usage() {
+  cat <<'HELP'
+./setup [--host codex|claude|both] [--project DIR] [--adopt | --status | --uninstall] [--dry-run]
+./setup --list
+
+  Default       Link missing skills for both hosts. Keep existing installations.
+  --host        Choose one host or both.
+  --project     Use an existing project directory instead of your home.
+  --adopt       Back up matching standalone skills and link this stack instead.
+  --status      Show installed, missing and independent skills without writing.
+  --uninstall   Remove only links to this stack and restore its backups.
+  --dry-run     Preview changes without writing.
+  --list        List the skills in this package.
+HELP
+}
+
+fail() { printf 'weiming-stack: %s\n' "$*" >&2; exit 1; }
+
+unset CDPATH
+stack=$(cd -P -- "$(dirname -- "$0")" && pwd)
+host=both
+mode=install
+project=
+dry_run=false
+while (( $# )); do
+  case "$1" in
+    --host|--project)
+      [[ $# -ge 2 && -n $2 && $2 != --* ]] || fail "Missing value for $1"
+      if [[ $1 == --host ]]; then host=$2; else project=$2; fi
+      shift ;;
+    --status|--uninstall|--adopt|--list)
+      [[ $mode == install ]] || fail "Choose one operation"
+      mode=${1#--} ;;
+    --dry-run) dry_run=true ;;
+    --help|-h) usage; exit 0 ;;
+    *) fail "Unknown option $1. See ./setup --help" ;;
+  esac
+  shift
+done
+
+case "$host" in
+  codex|claude) hosts=("$host") ;;
+  both) hosts=(codex claude) ;;
+  *) fail "Unknown host $host" ;;
+esac
+
+skills=("$stack"/skills/*)
+for source in "${skills[@]}"; do
+  name=${source##*/}
+  [[ $name =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ! -L $source && -f "$source/SKILL.md" ]] ||
+    fail "Invalid skill directory $source"
+  grep -Fqx "name: $name" "$source/SKILL.md" || fail "Skill name mismatch in $source"
+done
+if [[ $mode == list ]]; then
+  printf '%s\n' "${skills[@]##*/}"
+  exit 0
+fi
+if [[ -n $project ]]; then
+  [[ -d $project ]] || fail "Project directory does not exist"
+  project=$(cd -P -- "$project" && pwd)
+fi
+
+present() { [[ -e $1 || -L $1 ]]; }
+
+process_skill() {
+  local source=$1 name=${1##*/}
+  local target="$base/skills/$name" slot="$base/.weiming-stack-backups/$name"
+  local action state=missing
+  if [[ -L $target && $(readlink "$target") == "$source" ]]; then
+    state=linked
+  elif present "$target"; then
+    state=independent
+  fi
+
+  case "$mode:$state" in
+    status:*) action=$state ;;
+    uninstall:linked)
+      action=unlink
+      if present "$slot"; then
+        [[ ! -L $slot && ! -L $base/.weiming-stack-backups ]] || fail "Unsafe backup path $slot"
+        present "$slot/original" || fail "Incomplete backup in $slot"
+        action=restore
+      fi ;;
+    uninstall:*) action=skip ;;
+    *:linked) action=linked ;;
+    adopt:independent)
+      [[ -f $target/SKILL.md ]] && grep -Fqx "name: $name" "$target/SKILL.md" ||
+        fail "Refusing to move an unrecognized installation at $target"
+      [[ ! -L $base/.weiming-stack-backups ]] || fail "Unsafe backup directory in $base"
+      ! present "$slot" || fail "Backup already exists at $slot"
+      action=adopt ;;
+    *:independent) action=keep ;;
+    *:missing)
+      ! present "$slot" || fail "Backup still exists at $slot. Inspect it before reinstalling"
+      action=link ;;
+  esac
+  if [[ $phase == plan ]]; then
+    printf '%-7s %-13s %s\n' "$agent" "$action" "$name"
+    return 0
+  fi
+  case "$action" in
+    link)
+      mkdir -p "$base/skills"
+      ln -s "$source" "$target" ;;
+    adopt)
+      mkdir -p "$base/.weiming-stack-backups"
+      mkdir "$slot"
+      mv "$target" "$slot/original"
+      if ! ln -s "$source" "$target"; then
+        mv "$slot/original" "$target"
+        rmdir "$slot"
+        fail "Failed to link $name. Restored the original"
+      fi ;;
+    unlink) unlink "$target" ;;
+    restore)
+      unlink "$target"
+      if ! mv "$slot/original" "$target"; then
+        ln -s "$source" "$target"
+        fail "Could not restore $name. Original remains in $slot"
+      fi
+      rmdir "$slot" ;;
+  esac
+}
+
+# Preflight both destinations before moving any existing skill.
+for phase in plan apply; do
+  for agent in "${hosts[@]}"; do
+    if [[ $agent == codex ]]; then
+      base="${project:-${HOME:?}}/.agents"
+    elif [[ -n $project ]]; then
+      base="$project/.claude"
+    else
+      base="${CLAUDE_CONFIG_DIR:-${HOME:?}/.claude}"
+    fi
+    [[ $base == /* ]] || fail "Expected an absolute host directory"
+    if [[ -n $project && ( -L $base || -L $base/skills ) ]]; then
+      fail "Project installation requires local directories under $project"
+    fi
+    for source in "${skills[@]}"; do process_skill "$source"; done
+  done
+  if [[ $mode == status || $dry_run == true ]]; then break; fi
+done

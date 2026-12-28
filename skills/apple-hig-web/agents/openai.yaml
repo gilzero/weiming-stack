@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Apple HIG for the Web"
+  short_description: "Apply Apple design guidance to websites and PWAs"
+  default_prompt: "Use $apple-hig-web to review the controls and touch behavior of this web app."

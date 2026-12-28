@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Weiming Stack"
+  short_description: "Choose a skill or combine workflows for a task"
+  default_prompt: "Use $weiming-stack to choose the right skill for my project and explain where to start."

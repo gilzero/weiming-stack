@@ -1,0 +1,67 @@
+{
+  "apple-ar": {
+    "repository": "gilzero/apple-ar-skill",
+    "revision": "688529c339975b70e6d050f0dae4e0cff153ffee",
+    "path": "skills/apple-ar"
+  },
+  "apple-hig-native": {
+    "repository": "gilzero/apple-hig-skills",
+    "revision": "0330533132fb9dba62a062ebf323ed4a5f8e533c",
+    "path": "skills/apple-hig-native"
+  },
+  "apple-hig-web": {
+    "repository": "gilzero/apple-hig-skills",
+    "revision": "0330533132fb9dba62a062ebf323ed4a5f8e533c",
+    "path": "skills/apple-hig-web"
+  },
+  "apple-mr": {
+    "repository": "gilzero/apple-mr-skill",
+    "revision": "0365c88bb9fb42df8e5cc7cca3324187b7adb38e",
+    "path": "skills/apple-mr"
+  },
+  "visionos-specialist": {
+    "repository": "gilzero/apple-visionos-skills",
+    "revision": "9efb719abf3c19df8d7f845993124703ec47f2aa",
+    "path": "skills/visionos-specialist"
+  },
+  "apple-product-page-assets": {
+    "repository": "gilzero/apple-product-page-assets-skill",
+    "revision": "fc703757b476ff0d9258493e01c1466917f91885",
+    "path": "."
+  },
+  "fold-aware-design": {
+    "repository": "gilzero/fold-aware-design",
+    "revision": "1c5394a8193d0294da943184fdd33be351dfe345",
+    "path": "."
+  },
+  "liquid-glass-modernization": {
+    "repository": "gilzero/liquid-glass-modernization",
+    "revision": "af82fde5d98f83c944d7691def044aed720e736c",
+    "path": "."
+  },
+  "wechat-miniprogram-native": {
+    "repository": "gilzero/wechat-miniprogram-native",
+    "revision": "5d4b7ddeed087085a1e4513c094624324ee7def9",
+    "path": "."
+  },
+  "weixin-game": {
+    "repository": "gilzero/weixin-game-skill",
+    "revision": "8e6b36cc9c8e9b2ebbd70156ed9adccd6b64fd3e",
+    "path": "skills/weixin-game"
+  },
+  "specialty-coffee-atlas": {
+    "repository": "gilzero/coffee-planet",
+    "revision": "22ceb0779550939fa1e38d276811a516d292f95c",
+    "path": "skills/skills/specialty-coffee-atlas"
+  },
+  "research-brief": {
+    "repository": "gilzero/case-agent",
+    "revision": "b337fad890ab0d89149d3d78370788edcc642b30",
+    "path": "src/lib/server/agent/skills/research-brief"
+  },
+  "evidence-update": {
+    "repository": "gilzero/case-agent",
+    "revision": "b337fad890ab0d89149d3d78370788edcc642b30",
+    "path": "src/lib/server/agent/skills/evidence-update"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "weiming-stack",
+  "version": "1.0.0",
+  "description": "Weiming’s skills for Apple interfaces, spatial computing, foldables, WeChat, App Store media and evidence-based research.",
+  "author": {
+    "name": "Weiming Chen"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Weiming Stack",
+        "shortDescription": "Design apps, build spatial experiences and verify research",
+        "developerName": "Weiming Chen",
+        "category": "Developer Tools",
+        "brandColor": "#0F2023",
+        "composerIcon": "./.claude-plugin/icon.png",
+        "logo": "./.claude-plugin/icon.png",
+        "defaultPrompt": [
+          "Help me choose a Weiming Stack skill for my project.",
+          "Check this iPhone layout for accessibility and folding issues.",
+          "Compare these documents and propose changes supported by evidence."
+        ]
+      }
+    }
+  }
+}
