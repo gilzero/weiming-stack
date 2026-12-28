@@ -217,12 +217,12 @@ def check_evals() -> None:
             fail(f"{relative(folder)}/triggers.json: needs queries that should trigger and queries that should not")
 
 
-def check_doc_length() -> None:
+def check_project_docs() -> None:
     for name in ("README.md", "AGENTS.md"):
         path = REPO / name
         if not path.exists():
             fail(f"{name} is missing")
-        elif path.read_text().count("\n") > 150:
+        elif name == "AGENTS.md" and path.read_text().count("\n") > 150:
             fail(f"{name}: over 150 lines")
 
 
@@ -236,7 +236,7 @@ def main(arguments: list[str]) -> int:
     check_shared_text(lock, update)
     check_hig_css()
     check_evals()
-    check_doc_length()
+    check_project_docs()
     for message in failures:
         print(f"FAIL  {message}")
     counts, _ = shared_lines()

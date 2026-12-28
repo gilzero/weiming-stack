@@ -4,6 +4,8 @@
 
 Fifteen skills for building Apple and WeChat apps, releasing Apple and Android builds, designing for foldables, and working with evidence. One command installs them alongside [weiming-stack](skills/weiming-stack/SKILL.md), a guide that picks the right starting point for a task.
 
+[Install with npx](#install-with-npx) · [Example prompts](#example-prompts) · [Git setup](#install-from-a-git-checkout) · [Skill guide](#skill-guide) · [Maintenance](#checkout-maintenance)
+
 ## Install with npx
 
 With Node.js and Git installed, run the [Skills CLI](https://github.com/vercel-labs/skills) and choose the skills and agents you want. No GitHub account is required.
@@ -27,17 +29,132 @@ npx skills add gilzero/weiming-stack --skill apple-release -g -a codex -y
 
 Bun users can replace `npx` with `bunx`. Use `npx skills check` to check for updates and `npx skills update` to update CLI-managed skills. Choose one installation method per agent to keep your links consistent.
 
-## Try it
+## Example prompts
 
-Open a new Codex or Claude Code session. Try one of these requests.
+Open a new Codex or Claude Code session and paste a prompt. The first one works without a project. For the others, open the relevant project or attach the files you want the agent to use.
 
-> Use Weiming Stack to review the checkout on a foldable phone. What happens to an unfinished order when I close it?
+```text
+Use weiming-stack to plan a furniture shopping app. Shoppers want to
+preview a chair in their room on iPhone and walk around it on Vision Pro.
+Which skills should I start with? Suggest one small prototype for each
+device and explain how I could test it.
+```
 
-> /apple-product-page-assets Make a local proof of the iPhone gallery. Stop before upload.
+You can also select a skill directly. In Codex, type `$` and choose a skill such as `$apple-hig-native` or `$weiming-stack:apple-hig-native`, depending on your installation. In Claude Code, use `/apple-hig-native` for a direct install or `/weiming-stack:apple-hig-native` for the plugin.
 
-> Use research-brief to compare the two reports and flag which conclusions depend on different sample sizes.
+[Interfaces and foldables](#interfaces-and-foldables) · [AR and Vision Pro](#ar-and-vision-pro) · [App Store and Google Play](#app-store-and-google-play) · [WeChat](#wechat-mini-programs-and-games) · [Research and city guides](#research-and-city-guides)
 
-In Codex, type `$` and select a skill. CLI installs can appear under short names such as `$apple-hig-native`. Linked checkouts can appear as `$weiming-stack:apple-hig-native`. In Claude Code, use `/skill-name` with the direct install. You can also describe the task in plain language.
+### Interfaces and foldables
+
+```text
+Use apple-hig-native to review our SwiftUI checkout sheet. Can someone
+using VoiceOver or the largest Dynamic Type size check the total and
+place an order? Rank the problems and point to the relevant code.
+```
+
+```text
+Use apple-hig-web to fix the bottom bar in our shopping PWA. On iPhone
+the keyboard covers the discount field and the last item is hard to
+reach. Check the fix in Safari and explain how to test it from the
+Home Screen.
+```
+
+```text
+Use liquid-glass-modernization to replace the custom blur and floating
+buttons on our iOS product page with a native toolbar. Keep the change
+to that screen and show before-and-after screenshots as the page scrolls.
+```
+
+```text
+Use fold-aware-design to investigate a checkout bug on Android. I type
+a delivery note on the cover screen, unfold the phone, and lose my text.
+Find where the draft gets reset, fix it, and add a regression test that
+checks the text and cursor position after unfolding and folding again.
+```
+
+### AR and Vision Pro
+
+```text
+Use apple-ar to check the attached chair.usdz. The seat should be 45 cm
+above the floor, but the chair looks tiny in AR Quick Look on iPhone.
+Measure the model, check its units and origin, and suggest a fix.
+```
+
+```text
+Use apple-mr to debug our Vision Pro room preview. A virtual chair stays
+visible through a real table. Check how the app gets room geometry and
+uses it for occlusion. Give me a test I can run on the headset.
+```
+
+```text
+Use visionos-specialist to add a volume for the selected chair in our
+Vision Pro app. Keep the catalog window open. Build the visionOS target
+and tell me which interactions still need a headset check.
+```
+
+### App Store and Google Play
+
+These examples stop before any upload, submission or rollout.
+
+```text
+Use apple-product-page-assets to turn the attached iPhone screenshots
+into an English App Store gallery. Lead with the room preview, then show
+how to pick a finish and save a favorite. Give me a local contact sheet
+so I can review the order and captions.
+```
+
+```text
+Use apple-release to find out why our latest iOS build is missing from
+TestFlight for internal testers. Check the appship configuration, build
+processing and tester group. Report the exact version, build number and
+next step. Leave the project and App Store Connect unchanged.
+```
+
+```text
+Use android-release to build a signed AAB locally for the release
+variant. Verify the package name, version code and upload certificate.
+Tell me where the bundle is and stop before uploading to Google Play.
+```
+
+### WeChat Mini Programs and games
+
+```text
+Use wechat-miniprogram-native to build a pickup time picker in WXML and
+WXSS. Disable sold-out slots and keep the selected time when I return
+from the order summary. Test the flow in WeChat DevTools.
+```
+
+```text
+Use weixin-game to find out why the game speeds up every time I switch
+away and come back. Trace the animation loop and lifecycle callbacks,
+fix the cause, and show how to verify that only one loop runs after
+each resume.
+```
+
+### Research and city guides
+
+Use the first two prompts in the same session to turn a comparison of two studies into a proposed edit.
+
+```text
+Use research-brief to compare the two attached checkout studies. Did
+completion rates improve on mobile? Cite the page for each figure,
+check who counted as a participant, and explain whether the two rates
+are comparable. Use only the attached studies.
+```
+
+```text
+Use evidence-update to check the claim “Mobile checkout improved” in
+the attached launch memo against those two studies. Show the original
+sentence, your proposed revision and the passage that supports it.
+Leave the memo unchanged.
+```
+
+```text
+Use specialty-coffee-atlas to check the two Taipei café listings I
+attached. Did the café move or open a second branch? Verify the street
+addresses, current hours and coffee menu against dated sources. Flag
+anything uncertain before recommending a change to the guide.
+```
 
 ## Install from a Git checkout
 
