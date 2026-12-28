@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# @file: projects
+# @desc: Manage application skill snapshots
+set -euo pipefail
+unset CDPATH
+root=$(cd -P -- "$(dirname -- "$0")" && pwd)
+exec uv run --locked --project "$root" python "$root/scripts/projects.py" "$@"

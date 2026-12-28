@@ -1,0 +1,23 @@
+{
+  "skill_name": "android-release",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Plan a minor release of 2.3.8 to internal testing. Local code is 33. Production has 41, internal has 39. No changes now.",
+      "files": [],
+      "assertions": ["Select 2.4.0 and an unused code above all tracks, at least 42.", "Verify the upload certificate and signed release variant.", "Stop at internal testing and verify the published code."]
+    },
+    {
+      "id": 2,
+      "prompt": "We want to promote the existing tested build 85. The internal track now also has 86. What happens if a promotion target defaults to the latest one?",
+      "files": [],
+      "assertions": ["Require a verified source selection for code 85.", "Do not rebuild, renumber or silently promote 86.", "Explain the difference between production submission and availability."]
+    },
+    {
+      "id": 3,
+      "prompt": "The signed AAB fingerprint differs from Play’s app signing certificate. We only want a local build. Should we reset the key?",
+      "files": [],
+      "assertions": ["Compare against the registered upload certificate first.", "Do not request a reset or upload a bundle.", "Avoid exposing secret values."]
+    }
+  ]
+}

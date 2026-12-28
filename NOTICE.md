@@ -2,9 +2,9 @@
 
 Weiming Stack is a private collection maintained by Weiming Chen. Each component retains its existing terms. The collection grants no additional distribution rights. In particular, [Apple AR](skills/apple-ar/LICENSE) reserves all rights.
 
-[The source inventory](sources.json) records each original repository, revision and directory at import. This package carries its own copies. Original MIT notices are included in the applicable skill directories.
+[The source inventory](sources.json) records the original repository, revision and directory for imports. Apple Release and Android Release are native to this stack. This package carries its own copies. Original MIT notices are included in the applicable skill directories.
 
 - [Weixin Game](skills/weixin-game/LICENSE) comes from [gilzero/weixin-game-skill](https://github.com/gilzero/weixin-game-skill), Weiming’s fork of [wukaikailive/weixin-game-skill](https://github.com/wukaikailive/weixin-game-skill). Its description was shortened for discovery.
-- The two Case Agent skills retain their evidence rules and now support plain documents alongside host-provided schemas.
+- The two Case Agent skills retain their evidence rules and now support plain documents alongside host-provided schemas. The host exports preserve the original Case Agent contracts.
 - The Apple media proof and Coffee Planet references were adapted to resolve outside the original repositories. City-specific operations still require the relevant project.
 - Weiming Stack adds the skill guide, host metadata, installer, validation and packaging. Its organization takes inspiration from [Garry Tan’s gstack](https://github.com/garrytan/gstack).

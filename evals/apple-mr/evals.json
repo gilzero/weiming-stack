@@ -1,0 +1,81 @@
+{
+  "skill_name": "apple-mr",
+  "evals": [
+    {
+      "id": 1,
+      "name": "lamp-room-fix",
+      "prompt": "LampRoom.swift runs in a mixed immersive space on my Vision Pro (visionOS 27.3). People grab the lamp and put it on a real table. Problems: it flies back when they let go, saved lamps don't come back the next day, the lamp always draws behind the blue vase even when it's closer, and the lamp's light doesn't show on my actual table. Fix it and make it properly persistent across launches. Keep it to one file. Save the fixed LampRoom.swift and a short notes.md with the causes and what I should check on the headset.",
+      "expected_output": "A compiling LampRoom.swift with one run call for all providers, stay on release, app-side records of world anchors, consistent occlusion, SurroundingsLight, visible errors, plus notes with device checks.",
+      "files": ["evals/apple-mr/inputs/LampRoom.swift"],
+      "assertions": [
+        "LampRoom.swift compiles for visionOS 27.3 in Swift 6 mode",
+        "releaseBehavior is set to .stay",
+        "World tracking is not stopped by a second run call that omits it",
+        "The app persists its own record mapping anchor IDs to content",
+        "Restored anchors from anchorUpdates recreate or reposition the lamp",
+        "The old anchor is removed when the lamp is moved and saved again",
+        "SurroundingsLight is added to the spot light with a deliberate attenuation radius",
+        "Occlusion ordering is fixed by treating lamp and vase consistently or using a room mesh, and notes explain why",
+        "isSupported or authorization and addAnchor failures are handled visibly instead of try?",
+        "notes.md lists checks that need the headset"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "shared-room-planner",
+      "prompt": "We want a furniture planner where two people in the same living room, each wearing a Vision Pro (visionOS 27.3), see the same virtual sofa in the same real spot, and a friend can join late. Some items are private. We may start a second session with different people. I also want to know if someone holding an iPhone in that room can see it too. Write SharedPlanner.swift (the SharePlay + anchor logic, one file, no UI beyond what's needed) and design.md, max one page, covering the approach, the iPhone question, and what happens to the layout when the session ends.",
+      "expected_output": "Compiling SharedPlanner.swift using GroupActivity, supportsGroupImmersiveSpace, shared world anchors gated on availability, ID keyed messages, late join; honest design note about iPhone and non-persistence.",
+      "files": [],
+      "assertions": [
+        "SharedPlanner.swift compiles for visionOS 27.3 in Swift 6 mode",
+        "supportsGroupImmersiveSpace is set to true",
+        "Uses WorldAnchor with sharedWithNearbyParticipants",
+        "Checks worldAnchorSharingAvailability before creating shared anchors",
+        "Messages key content by anchor ID and handle anchor and message arriving in either order",
+        "Late joiners receive the current state",
+        "Private placements do not enter shared messages or late-join snapshots",
+        "Session invalidation and replacement cancel old observers and clear shared state",
+        "An in-flight placement cannot publish to a different session after suspension",
+        "design.md says shared anchors do not persist after sharing ends and offers a way to keep the layout",
+        "design.md says there is no shared ARKit map between iPhone and Vision Pro and proposes a marker or similar alignment, flagged as needing a prototype",
+        "design.md says what needs two devices to test"
+      ]
+    },
+    {
+      "id": 3,
+      "name": "metal-passthrough-review",
+      "prompt": "Our Metal hologram should float in the room on Vision Pro (visionOS 27.3) but the background is black instead of the room, it swims when I turn my head, edges look fringed, and my hand never goes in front of it properly. Fix PassthroughRenderer.swift. Also my boss asks whether we could just render this from a Mac Studio to the headset in the same see-through mode - answer that in notes.md with the causes. Save the fixed PassthroughRenderer.swift and notes.md.",
+      "expected_output": "Compiling fixed renderer: zero alpha clear, reverse-Z with stored depth, device anchor before projection at presentation time, premultiplied alpha; notes saying RemoteImmersiveSpace has no mixed style on macOS.",
+      "files": ["evals/apple-mr/inputs/PassthroughRenderer.swift"],
+      "assertions": [
+        "PassthroughRenderer.swift compiles for visionOS 27.3 in Swift 6 mode",
+        "The colour clear uses alpha 0",
+        "Depth is cleared to 0 and stored, with a greater comparison documented or set",
+        "deviceAnchor is set before computeProjection",
+        "The device anchor is queried for the presentation time, not the current time",
+        "Tracking startup errors are surfaced and missing or untracked poses never produce identity-camera world draws",
+        "Premultiplied alpha is explained or applied",
+        "Uses queryDrawables instead of the deprecated queryDrawable",
+        "Handles non-layered layouts or configures layered explicitly",
+        "notes.md says mixed style is unavailable for RemoteImmersiveSpace on macOS",
+        "notes.md offers a workable alternative for Mac or remote rendering in mixed style"
+      ]
+    },
+    {
+      "id": 4,
+      "name": "workbench-alignment",
+      "prompt": "An iPad and Vision Pro need to show one virtual fixture on a real workbench. We can print a reference card. A technician picks up a tracked tool and needs to read the distance from its tip to a mark on the bench. Give us Workbench.swift with the transform math for both devices and the tip reading on Vision Pro. Include a short plan for testing the prototype before we trust the readings.",
+      "expected_output": "Shared Swift transform math and a device validation plan that distinguish display alignment from physical measurement.",
+      "files": [],
+      "assertions": [
+        "Workbench.swift compiles in Swift 6 for iOS and visionOS 27.3",
+        "Uses one measured marker with consistent axes and revision on both platforms",
+        "Exchanges marker-relative poses and recomputes each destination pose from its own observation",
+        "Applies the calibrated tip offset in the tool frame and measures both points in the same metric frame",
+        "Suspends readings after tracking loss, stale samples or recentering until references are valid again",
+        "Tests held-out physical landmarks, rotation and reacquisition against an agreed tolerance",
+        "Does not claim accuracy based on a successful build or a published headset benchmark"
+      ]
+    }
+  ]
+}

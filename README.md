@@ -2,11 +2,25 @@
 
 # Weiming Stack
 
-Thirteen skills for building Apple and WeChat apps, designing for foldables, and working with evidence. One command installs them alongside [weiming-stack](skills/weiming-stack/SKILL.md), a guide that picks the right starting point for a task.
+Fifteen skills for building Apple and WeChat apps, releasing Apple and Android builds, designing for foldables, and working with evidence. One command installs them alongside [weiming-stack](skills/weiming-stack/SKILL.md), a guide that picks the right starting point for a task.
 
 ## Install
 
-Keep this folder somewhere permanent. In the folder containing this file, run the following command.
+On a Mac with Git and GitHub CLI signed in to an account with access to the private repository, run this one command. It clones into `~/gilzero.dev/weiming-stack` and links both hosts. You can inspect [the installer](https://github.com/gilzero/weiming-stack/blob/main/install) first.
+
+```bash
+gh api -H 'Accept: application/vnd.github.raw+json' repos/gilzero/weiming-stack/contents/install | bash
+```
+
+For an explicit checkout, choose a permanent parent directory and run these commands.
+
+```bash
+gh repo clone gilzero/weiming-stack
+cd weiming-stack
+./setup
+```
+
+If you already have the repository or unzipped a release, run the following command from its root.
 
 ```sh
 ./setup
@@ -58,6 +72,8 @@ Project links use absolute paths on this machine. Keep those links and backups o
 | Track surfaces, scan rooms or preview USDZ models | [apple-ar](skills/apple-ar/SKILL.md) |
 | Integrate digital objects with a physical room | [apple-mr](skills/apple-mr/SKILL.md) |
 | Build and test a Vision Pro app | [visionos-specialist](skills/visionos-specialist/SKILL.md) |
+| Check signing, upload to TestFlight or submit for App Review | [apple-release](skills/apple-release/SKILL.md) |
+| Check upload keys, build an AAB or manage Play tracks | [android-release](skills/android-release/SKILL.md) |
 | Create screenshots, previews and App Store media | [apple-product-page-assets](skills/apple-product-page-assets/SKILL.md) |
 | Build native WeChat Mini Program pages | [wechat-miniprogram-native](skills/wechat-miniprogram-native/SKILL.md) |
 | Develop a WeChat mini game or port an engine export | [weixin-game](skills/weixin-game/SKILL.md) |
@@ -65,10 +81,32 @@ Project links use absolute paths on this machine. Keep those links and backups o
 | Propose document edits backed by new evidence | [evidence-update](skills/evidence-update/SKILL.md) |
 | Verify a café branch and maintain city guides | [specialty-coffee-atlas](skills/specialty-coffee-atlas/SKILL.md) |
 
-## Keep one working copy
+## Routine maintenance
 
-Edit the files under `skills/` here. Linked installations see your changes when the host reloads. Rerun `./setup` to register added skills. Uninstall before moving the checkout. The package contains copies of its original sources and never pulls from them automatically.
+```bash
+./upgrade
+./doctor
+./setup --status
+```
 
-In the source repository, with `uv`, Python 3.12, Bun, Bash, Make and unzip available, run `make qc` to validate the stack or `make package` to produce a tested ZIP under `dist/`. The archive contains the installer, manifests, guides, provenance and runtime resources. It excludes developer tooling and the virtual environment.
+`./upgrade` fetches main, validates the candidate in a temporary folder, fast-forwards a clean checkout and links new skills. It stops on local changes or diverged history. Use the same `--host` or `--project` options as setup for a narrower install. A ZIP has no Git history. For that installation, uninstall its links before replacing the folder.
+
+`./doctor` checks runtime checksums, shell syntax, skill names and both hosts. Use `--bundle` to check only package contents. If a destination has an independent installation, review it with `./setup --adopt --dry-run`.
+
+## Project snapshots
+
+Make changes in `skills/` here. In the source checkout, use `./projects` to check sibling projects and `./projects --sync` to apply reviewed changes. Pass `--project case-agent` to select one or `--root /path/to/repos` for a different parent. These commands require uv. They never commit, push or deploy an app.
+
+- Coffee Planet keeps its existing city links and local tests.
+- Case Agent gets the versioned host instructions and references. Keep the standalone introduction above the host marker. For a runtime revision, update the skill version and run `bun run skills:sync` and `bun run skills:check` in Case Agent before committing.
+- Health Game Beta and Xiangqi use the same WeChat game files. Health Game Beta also takes Liquid Glass guidance from this stack. The game copy is removed from the independent skills installer’s update list.
+
+Each project records its generated file hashes in `.weiming-stack.json`. Review and commit those files with the snapshots in the owning project. Sync stops on conflicting edits. Keep registered applications self-contained so offline builds and CI need no cross-repository credentials.
+
+## Development and releases
+
+Use Python 3.12 through uv, Bun, Make, Bash, unzip, FFmpeg and ffprobe. Run `make lock` after reviewing runtime edits, then `make package` to validate and build the ZIP. See `evals/README.md` in the source checkout. The ZIP contains runtime files only.
+
+Pull requests and main pushes run GitHub Actions checks and produce a private artifact. To release, align the project and plugin versions, wait for green checks, then push the matching `vX.Y.Z` tag. The release job publishes the tested ZIP and a checksum file. Verify a download with `shasum -a 256 -c SHA256SUMS` beside the ZIP.
 
 See [NOTICE.md](NOTICE.md) for origin and reuse terms. Keep this collection private.

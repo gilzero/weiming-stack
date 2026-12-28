@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# @file: install
+# @desc: Bootstrap the private stack checkout
+set -euo pipefail
+unset CDPATH
+dest="${WEIMING_STACK_DIR:-${HOME:?}/gilzero.dev/weiming-stack}"
+case "$dest" in /*) ;; *) echo 'Use an absolute WEIMING_STACK_DIR' >&2; exit 2 ;; esac
+if [[ ! -e $dest && ! -L $dest ]]; then
+  mkdir -p "$(dirname -- "$dest")"
+  gh repo clone gilzero/weiming-stack "$dest" -- --branch main
+fi
+[[ -e $dest/.git ]] || { echo "Expected a Git checkout at $dest" >&2; exit 1; }
+origin=$(git -C "$dest" remote get-url origin)
+case "${origin%.git}" in
+  https://github.com/gilzero/weiming-stack|git@github.com:gilzero/weiming-stack|ssh://git@github.com/gilzero/weiming-stack) ;;
+  *) echo "Unexpected origin at $dest. Nothing installed." >&2; exit 1 ;;
+esac
+"$dest/doctor" --bundle
+"$dest/setup" "$@"

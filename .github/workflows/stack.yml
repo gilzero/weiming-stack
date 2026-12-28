@@ -1,0 +1,67 @@
+# @file: stack.yml
+# @desc: Test package and release skills
+name: Weiming Stack
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4
+      - name: Install media test dependencies
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Validate every skill and package the stack
+        run: |
+          uv python install 3.12
+          make package
+          git diff --exit-code
+          cd dist
+          unzip -tq weiming-stack-*.zip
+          sha256sum weiming-stack-*.zip > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: weiming-stack
+          path: dist/
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Publish the verified package for this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name weiming-stack --dir dist
+          cd dist
+          sha256sum -c SHA256SUMS
+          zip="weiming-stack-${GITHUB_REF_NAME#v}.zip"
+          test -f "$zip"
+          gh release create "$GITHUB_REF_NAME" "$zip" SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Weiming Stack ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes "Unzip in a permanent directory and run ./setup. For Git-based upgrades, clone gilzero/weiming-stack and use ./upgrade. Run ./doctor to check the installation."

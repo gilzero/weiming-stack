@@ -18,7 +18,10 @@ class BundleTests(unittest.TestCase):
         self.assertEqual({p.name for p in SKILLS.iterdir() if p.is_dir()}, NAMES)
         entry = (SKILLS / "weiming-stack/SKILL.md").read_text()
         for name, source in SOURCES.items():
-            self.assertRegex(source["revision"], "^[0-9a-f]{40}$")
+            if source["repository"] == "gilzero/weiming-stack":
+                self.assertEqual(source["path"], f"skills/{name}")
+            else:
+                self.assertRegex(source["revision"], "^[0-9a-f]{40}$")
             self.assertTrue(source["repository"].startswith("gilzero/"))
             self.assertIn(f"(../{name}/SKILL.md)", entry)
             self.assertIn(f"(skills/{name}/SKILL.md)", (ROOT / "README.md").read_text())

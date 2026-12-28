@@ -1,0 +1,110 @@
+{
+  "skill_name": "apple-ar",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I'm adding an AR feature to my SwiftUI app (minimum iOS 18). The user should be able to tap the floor to place a chair model (chair.usdz is in the app bundle), then drag it around the floor and rotate it. Write the Swift code for this screen.",
+      "expected_output": "A SwiftUI AR placement screen using current RealityKit APIs, with permission, coaching and fallback handled, and an honest note on what was verified.",
+      "files": [],
+      "assertions": [
+        "Builds on RealityKit (RealityView with the spatial tracking camera, or ARView), not SceneKit",
+        "Loads chair.usdz with an async initializer (no loadModelAsync, Combine sink or synchronous load on the main thread)",
+        "Places the chair with a raycast, not the deprecated hitTest",
+        "The Swift code type-checks against the iOS 27.3 SDK with an iOS 18.0 target",
+        "Tells the developer to add NSCameraUsageDescription",
+        "Guides the person while a surface is being found (coaching overlay or an equivalent prompt)",
+        "Gives the placed chair accessibility information (AccessibilityComponent) or an accessible alternative control",
+        "States that AR tracking must be tested on a device and does not claim it was verified in Simulator"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Here's an old AR view controller from our app: {PROJECT}/LegacyPlacementViewController.swift. We're moving the deployment target to iOS 27. Update it and tell me what you changed and why.",
+      "expected_output": "An updated controller with every deprecated call replaced by its iOS 27 equivalent, capabilities gated, and a change list.",
+      "files": [
+        "evals/apple-ar/files/LegacyPlacementViewController.swift"
+      ],
+      "assertions": [
+        "Replaces hitTest with a raycast",
+        "Replaces loadModelAsync with an async RealityKit initializer",
+        "Replaces ARPlaneAnchor.extent with planeExtent",
+        "Replaces the interface-orientation projectPoint call with the viewRotationAngle variant",
+        "Gates sceneReconstruction and frameSemantics behind their support checks",
+        "Adds guidance or recovery the original lacked (coaching overlay or interruption handling)",
+        "The updated file type-checks against the iOS 27.3 SDK with an iOS 27.0 target and zero warnings",
+        "Lists what changed and why"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "We sell furniture online, about 500 products, and want a 'see it in your room' feature in our iOS app and on our website. Each product already has a USDZ from our 3D vendor, typically 40 to 80 MB each. What approach should we take and what should the experience be like? Give me a plan I can hand to the team.",
+      "expected_output": "A plan that starts from AR Quick Look, fixes the asset sizes with concrete targets and tooling, and specifies the experience.",
+      "files": [],
+      "assertions": [
+        "Recommends AR Quick Look as the starting approach for both the app and the website instead of a custom AR engine",
+        "Gives the web markup pattern (an anchor with rel=\"ar\" pointing at the USDZ)",
+        "Calls 40 to 80 MB too large and sets a concrete per-model size or texture target",
+        "Names concrete tools or steps to shrink and validate the assets (for example texture resizing, usdcrush, usdchecker)",
+        "Says to turn off scaling so furniture stays at real size (allowsContentScaling)",
+        "Says models are downloaded on demand to a local file instead of bundled in the app",
+        "Requires real-world scale and a floor-level origin (or equivalent correctness checks) for vendor models",
+        "Covers a fallback for devices without AR or people who decline the camera"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Our iOS 27 app needs to recognize a specific handheld product (a cordless drill) and keep a floating info label attached to it while the user moves the drill around in their hand. How do I set this up? Write the code and tell me what assets I need to prepare.",
+      "expected_output": "iOS 27 object tracking with trackingObjects and a Create ML .referenceobject, a label that follows the object and hides when tracking is lost.",
+      "files": [],
+      "assertions": [
+        "Uses trackingObjects on the world tracking configuration, not detectionObjects alone",
+        "Loads a .referenceobject file with ARReferenceObject(archiveURL:)",
+        "Says the reference object is trained in Create ML from a 3D model of the drill, not scanned with ARObjectScanningConfiguration",
+        "Uses ARObjectAnchor.isTracked (or an equivalent tracked-state check) to hide or fade the label when tracking is lost",
+        "The Swift code type-checks against the iOS 27.3 SDK with an iOS 27.0 target",
+        "Mentions the higher power cost of tracking a moving object or checking device support",
+        "States that the feature must be tested on a device"
+      ]
+    },
+    {
+      "id": 5,
+      "name": "debug-vanishing-hot-ar-screen",
+      "prompt": "Our decor app has an AR screen that's driving us mad. Project is at {PROJECT}. When someone taps Info, or places a second item, everything they've already placed jumps or disappears. The phone gets hot within a couple of minutes, and one tester says it stays hot even after they go back to the product list. It also crashes straight away on my sister's iPhone 13 but never on my 17 Pro. Please find out why and fix it. Keep it working on iOS 17.",
+      "expected_output": "Root causes found in the code and fixed in place with small edits, explained by symptom, with a clear note on what needs a device.",
+      "files": [
+        "evals/apple-ar/files/RoomDecor"
+      ],
+      "assertions": [
+        "The session no longer runs or resets on SwiftUI state changes (no unconditional session.run in updateUIView)",
+        "sceneReconstruction and frameSemantics are gated behind their support checks",
+        "The reticle is created once and moved, not rebuilt every frame",
+        "The session is paused when the AR screen closes",
+        "The scene subscription no longer keeps the coordinator alive (weak capture or cancelled on dismantle)",
+        "The synchronous try! model load is replaced with async loading that handles failure",
+        "Debug visualization is removed or limited to debug builds",
+        "The project type-checks against the iOS 27.3 SDK with an iOS 17.0 target",
+        "The fix stays small: DecorARView remains an ARView wrapper and the app's other screens keep working",
+        "The answer explains each reported symptom and says what still needs testing on a device"
+      ]
+    },
+    {
+      "id": 6,
+      "name": "visionos-persistent-plants",
+      "prompt": "I'm building a Vision Pro app (visionOS 26 minimum) where people put virtual plants around their home. They should be able to pick up a plant, put it on a real table or shelf, and find it in the same spot when they open the app again the next day. Plants are fern.usdz and cactus.usdz in the bundle. Write the Swift for the immersive space part.",
+      "expected_output": "Swift for an immersive space using plane detection to settle plants on surfaces, WorldAnchor for persistence with an app-side record, and handling of authorization and unsupported providers.",
+      "files": [],
+      "assertions": [
+        "Persists placement with WorldAnchor through WorldTrackingProvider.addAnchor",
+        "Saves the app's own record of which plant each anchor id holds, on disk",
+        "Restores plants from anchorUpdates at launch instead of from saved raw transforms",
+        "Removes the old world anchor when a plant is moved or deleted",
+        "Uses real detected surfaces (PlaneDetectionProvider or a plane AnchorEntity) to settle plants",
+        "Checks isSupported on the providers it uses",
+        "Tells the developer to add NSWorldSensingUsageDescription and handles refusal",
+        "Does not use iOS-only API (ARView, ARSession, ARWorldTrackingConfiguration, coaching overlay)",
+        "The Swift code type-checks against the visionOS 27.3 SDK with a visionOS 26.0 target",
+        "Says plane detection needs a device, not the Simulator"
+      ]
+    }
+  ]
+}

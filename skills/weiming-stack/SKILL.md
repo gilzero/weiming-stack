@@ -1,6 +1,6 @@
 ---
 name: weiming-stack
-description: Choose and use Weiming Stack skills when someone asks for the stack by name, wants a tour of its commands, or needs help choosing among its Apple, foldable, WeChat, research and coffee workflows.
+description: Choose and use Weiming Stack skills when someone asks for the stack by name, wants a tour of its commands, or needs help choosing among its Apple, Android release, foldable, WeChat, research and coffee workflows.
 ---
 
 # Weiming Stack
@@ -19,6 +19,8 @@ For a tour, group the available skills by the decisions below and give a short e
 | Room interaction, physical occlusion, passthrough rendering or shared spatial objects | [apple-mr](../apple-mr/SKILL.md) |
 | A Vision Pro app's windows, volumes, input, SDK, build or device checks | [visionos-specialist](../visionos-specialist/SKILL.md) |
 | Screenshots, previews, promotional artwork or listing placements | [apple-product-page-assets](../apple-product-page-assets/SKILL.md) |
+| Apple signing, TestFlight, appship or App Review | [apple-release](../apple-release/SKILL.md) |
+| Android signing, Gradle bundles, Google Play tracks or promotion | [android-release](../android-release/SKILL.md) |
 | WeChat Mini Program pages, WXML, WXSS or native components | [wechat-miniprogram-native](../wechat-miniprogram-native/SKILL.md) |
 | A WeChat mini game, a game.js entry point or a game engine export | [weixin-game](../weixin-game/SKILL.md) |
 | A synthesis or comparison grounded in source material | [research-brief](../research-brief/SKILL.md) |
@@ -26,6 +28,8 @@ For a tour, group the available skills by the decisions below and give a short e
 | Café eligibility, branch verification, atlas updates or city guides | [specialty-coffee-atlas](../specialty-coffee-atlas/SKILL.md) |
 
 ## Combine skills only where useful
+
+- For a mobile release, identify the requested app, platforms and stopping point first. Use each platform’s release skill independently. A gallery refresh, local build or status request never authorizes publishing.
 
 - For a foldable checkout, first decide which action and state must survive the fold. Then use the native, web or WeChat skill for the actual controls.
 - For a Vision Pro scene where furniture disappears behind a physical wall, start with mixed reality. Open the visionOS skill if the issue involves scene setup, permissions or the target SDK.

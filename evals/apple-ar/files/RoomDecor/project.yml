@@ -1,0 +1,12 @@
+name: RoomDecor
+options: { bundleIdPrefix: com.example, deploymentTarget: { iOS: "17.0" } }
+targets:
+  RoomDecor:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    info:
+      path: Info.plist
+      properties:
+        NSCameraUsageDescription: Used to show decor in your room.
+        UILaunchScreen: {}

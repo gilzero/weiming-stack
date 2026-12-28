@@ -63,5 +63,13 @@
     "repository": "gilzero/case-agent",
     "revision": "b337fad890ab0d89149d3d78370788edcc642b30",
     "path": "src/lib/server/agent/skills/evidence-update"
+  },
+  "apple-release": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/apple-release"
+  },
+  "android-release": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/android-release"
   }
 }

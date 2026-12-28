@@ -16,6 +16,9 @@ ROOT_FILES = (
     ".claude-plugin/plugin.json",
     "sources.json",
     "setup",
+    "doctor",
+    "upgrade",
+    "SHA256SUMS",
 )
 FORMATS = {".md", ".py", ".sh", ".json", ".js", ".ts", ".swift", ".yaml", ".css", ".jpg"}
 

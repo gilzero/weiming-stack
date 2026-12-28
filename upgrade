@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# @file: upgrade
+# @desc: Validate and fast forward installed skills
+set -euo pipefail
+unset CDPATH
+root=$(cd -P -- "$(dirname -- "$0")" && pwd)
+fail() { printf 'weiming-stack: %s\n' "$*" >&2; exit 1; }
+scope=()
+while (( $# )); do
+  case "$1" in
+    --host|--project)
+      [[ $# -ge 2 ]] || fail "Missing value for $1"
+      if [[ $1 == --project ]]; then
+        project=$(cd -P -- "$2" && pwd) || fail "Missing project $2"
+        scope+=("$1" "$project")
+      else
+        scope+=("$1" "$2")
+      fi
+      shift ;;
+    --help|-h) echo "Usage: ./upgrade [--host codex|claude|both] [--project DIR]"; exit 0 ;;
+    *) fail "Unknown upgrade option $1" ;;
+  esac
+  shift
+done
+cd "$root"
+[[ -e .git && $(git rev-parse --show-toplevel) == "$root" ]] ||
+  fail "Upgrade requires a Git checkout. Clone gilzero/weiming-stack with gh first."
+[[ $(git symbolic-ref -q --short HEAD) == main ]] || fail "Switch to main before upgrading"
+[[ -z $(git status --porcelain) ]] || fail "Local changes detected. Save them before upgrading."
+git fetch --no-tags origin refs/heads/main
+candidate=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+git merge-base --is-ancestor HEAD "$candidate" || fail "Local main cannot fast-forward to origin/main"
+stage=$(mktemp -d "${TMPDIR:-/tmp}/weiming-upgrade.XXXXXXXX")
+trap 'rm -rf -- "$stage"' EXIT
+git archive "$candidate" | tar -xf - -C "$stage"
+"$stage/doctor" --bundle
+"$root/setup" --dry-run ${scope[@]+"${scope[@]}"} >/dev/null
+[[ -z $(git status --porcelain) ]] || fail "Worktree changed during upgrade"
+git merge --ff-only "$candidate"
+"$root/setup" ${scope[@]+"${scope[@]}"}
+"$root/doctor" ${scope[@]+"${scope[@]}"}
