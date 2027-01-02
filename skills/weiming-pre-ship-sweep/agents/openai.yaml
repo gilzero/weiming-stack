@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Pre-Ship Sweep"
+  short_description: "Run multi-lane pre-launch checks for a Ship verdict"
+  default_prompt: "Use $weiming-pre-ship-sweep to run an offline pre-launch sweep across every applicable platform lane."

@@ -1,0 +1,27 @@
+{
+  "skill_name": "weiming-place-atlas-curation",
+  "evals": [
+    {
+      "id": 1,
+      "name": "pin-datum-and-freshness-audit",
+      "prompt": "Audit places.json for our heritage architecture guide. Flag any WGS-84 vs GCJ-02 pin offsets, stale verification dates or missing photo licenses.",
+      "files": [],
+      "assertions": [
+        "Runs check_place_pins.py offline against the catalog",
+        "Detects pin drift over 50 m and distinguishes mainland China WGS-84/GCJ-02 datum offsets",
+        "Flags entries older than 180 days and external photoUrls missing photoCredit or photoLicense"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "unbiased-discovery-and-closure-verification",
+      "prompt": "Discover three historic gardens in Suzhou to add to our guide and check whether an existing entry closed permanently.",
+      "files": [],
+      "assertions": [
+        "Uses place-first discovery queries without seeding familiar venue names",
+        "Verifies current access and hours against dated primary or civic sources before adding",
+        "Applies the closure checklist across independent sources and preserves retired IDs"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,0 @@
-# @file: openai.yaml
-# @desc: Configure release readiness prompt
-interface:
-  display_name: "Apple Release"
-  short_description: "Check appship, TestFlight and App Review readiness"
-  default_prompt: "Use $apple-release to check release readiness and report blockers without changing anything."

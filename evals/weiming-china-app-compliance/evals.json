@@ -1,0 +1,28 @@
+{
+  "skill_name": "weiming-china-app-compliance",
+  "evals": [
+    {
+      "id": 1,
+      "name": "mainland-china-ai-app-readiness",
+      "prompt": "Prepare a mainland China compliance readiness audit for our iOS app with an AI assistant before submitting to the China Mainland App Store.",
+      "files": [],
+      "assertions": [
+        "Runs audit_china_compliance.py offline",
+        "Covers MIIT APP ICP filing, App Store Connect App Compliance AIGC Services Declaration and MPS Security Assessment",
+        "Checks PIPL un-prechecked privacy consent before SDK init and in-app account deletion within 15 working days",
+        "Clarifies storefront-scoped impact and notes this is a technical readiness audit rather than legal counsel"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "wechat-privacy-and-ugc-moderation",
+      "prompt": "Audit our WeChat Mini Program with user comments and AI replies for mainland China launch compliance.",
+      "files": [],
+      "assertions": [
+        "Checks wx.getPrivacySetting / wx.requirePrivacyAuthorize parity with the MP Admin privacy contract",
+        "Requires server-side msgSecCheck / mediaCheckAsync moderation for UGC and interactive AI output",
+        "Checks Mini Program ICP filing and service category alignment"
+      ]
+    }
+  ]
+}

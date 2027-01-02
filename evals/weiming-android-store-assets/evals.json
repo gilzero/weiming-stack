@@ -1,0 +1,28 @@
+{
+  "skill_name": "weiming-android-store-assets",
+  "evals": [
+    {
+      "id": 1,
+      "name": "offline-listing-audit",
+      "prompt": "Audit our Gradle Play Publisher directory under app/src/main/play before we update our English listing. Check feature graphic dimensions, alpha channels, screenshot counts and copy limits. Do not upload anything to Google Play.",
+      "files": [],
+      "assertions": [
+        "Runs check_play_assets.py offline without invoking Gradle publish tasks",
+        "Verifies mandatory 1024x500 opaque feature graphic and 2-8 phone screenshots",
+        "Checks title <= 30, short-description <= 80, full-description <= 4000 and release notes <= 500 chars",
+        "Stops with local findings and never uploads to Google Play"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "listing-only-scope-boundary",
+      "prompt": "Refresh our Google Play screenshots and short description for en-US. Do not push a new AAB or promote any track.",
+      "files": [],
+      "assertions": [
+        "Separates listing updates from binary track uploads",
+        "Orders screenshot filenames numerically because Gradle Play Publisher uploads alphabetically",
+        "Avoids publishReleaseBundle or promoteReleaseArtifact tasks"
+      ]
+    }
+  ]
+}

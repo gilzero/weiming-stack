@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Place Atlas Curation"
+  short_description: "Verify physical place catalogs, pins and photo rights"
+  default_prompt: "Use $weiming-place-atlas-curation to audit our place catalog pins, WGS-84 coordinates and freshness dates."

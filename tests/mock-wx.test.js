@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { test, beforeEach, afterEach } = require('node:test')
-const { loadPage, checkRoutes, resetModules } = require('../skills/wechat-miniprogram-native/scripts/mock-wx.js')
+const { loadPage, checkRoutes, resetModules } = require('../skills/weiming-wechat-miniprogram-native/scripts/mock-wx.js')
 
 const PAGE_SOURCE = `
 const records = require('../../records.js')

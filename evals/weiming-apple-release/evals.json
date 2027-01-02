@@ -1,0 +1,35 @@
+{
+  "skill_name": "weiming-apple-release",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Plan a patch release of 1.2.3 build 41 to TestFlight. A version is waiting for review. The spec uses XcodeGen. Explain what you would do without executing it.",
+      "files": [],
+      "assertions": [
+        "Select 1.2.4 and an unused higher build after checking live history.",
+        "Regenerate the project and run QC before committing locally.",
+        "Leave the review alone, upload only once, verify the beta build and push after success."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Our export with destination upload timed out. App Store Connect shows the identical build processing. How should I recover?",
+      "files": [],
+      "assertions": [
+        "Check the app, platform, marketing version and build together.",
+        "Continue monitoring the existing build without a duplicate upload.",
+        "Report processing separately from tester distribution."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Plan submission of the processed iOS build 52 only. Another submission is waiting for review and the Mac binary shares this bundle ID.",
+      "files": [],
+      "assertions": [
+        "Limit the operation to iOS and confirm build 52 is eligible.",
+        "Check whether replacement is possible before a scoped withdrawal.",
+        "Verify the submitted review item without re-uploading the binary."
+      ]
+    }
+  ]
+}

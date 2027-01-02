@@ -108,7 +108,7 @@ class MaintenanceTests(unittest.TestCase):
             capture_output=True,
         )
         self.assertEqual(bad_flag.returncode, 2)
-        path = destination / "skills/apple-release/references/runbook.md"
+        path = destination / "skills/weiming-apple-release/references/runbook.md"
         path.write_text("tampered")
         result = subprocess.run(
             [destination / "doctor", "--bundle"], env=self.env, check=False, capture_output=True
@@ -121,7 +121,7 @@ class MaintenanceTests(unittest.TestCase):
             repo = self.folder / name
             (repo / consumer.skills_dir).mkdir(parents=True)
             git(repo, "init", "-qb", "main")
-            if "wechat-minigame" in consumer.skill_names:
+            if "weiming-wechat-minigame" in consumer.skill_names:
                 registry = {
                     "skills": {
                         "weixin-game": {"source": "gilzero/weixin-game-skill"},
@@ -133,11 +133,12 @@ class MaintenanceTests(unittest.TestCase):
                 git(repo, "commit", "-qm", "seed")
             apply_project_updates(repo, plan_project_updates(repo))
             self.assertEqual(plan_project_updates(repo), {})
-            if "wechat-minigame" in consumer.skill_names:
+            if "weiming-wechat-minigame" in consumer.skill_names:
                 self.assertEqual(
                     list(json.loads((repo / "skills-lock.json").read_text())["skills"]), ["other"]
                 )
-            file = repo / consumer.skills_dir / consumer.skill_names[0] / "SKILL.md"
+            first_target = consumer.target_name(consumer.skill_names[0])
+            file = repo / consumer.skills_dir / first_target / "SKILL.md"
             if name == "case-agent":
                 self.assertIn("\nversion: ", file.read_text())
                 self.assertNotIn("<!-- case-agent -->", file.read_text())
@@ -148,17 +149,21 @@ class MaintenanceTests(unittest.TestCase):
 
     def test_projects_handle_tab_locks_missing_registry_and_yaml_colons(self) -> None:
         shutil.copytree(
-            ROOT / "skills/research-brief", self.folder / "custom/skills/research-brief"
+            ROOT / "skills/weiming-research-brief",
+            self.folder / "custom/skills/weiming-research-brief",
         )
-        (self.folder / "custom/skills/research-brief/SKILL.md").write_text(
-            "---\nname: research-brief\n"
+        (self.folder / "custom/skills/weiming-research-brief/SKILL.md").write_text(
+            "---\nname: weiming-research-brief\n"
             'description: "Research: compare sources #1 and #2"\n'
             'metadata:\n  version: "2026-11-01.1"\n---\nIntro\n<!-- case-agent -->\nHost instructions\n'
         )
         with patch("scripts.projects.ROOT", self.folder / "custom"):
-            exported = export_skill_snapshot("research-brief")["SKILL.md"].decode()
+            exported = export_skill_snapshot(
+                "weiming-research-brief", exported_name="research-brief"
+            )["SKILL.md"].decode()
         _, header, body = exported.split("---\n", 2)
         parsed = yaml.safe_load(header)
+        self.assertEqual(parsed["name"], "research-brief")
         self.assertEqual(parsed["description"], "Research: compare sources #1 and #2")
         self.assertEqual(parsed["version"], "2026-11-01.1")
         self.assertEqual(body, "Host instructions\n")

@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Research Brief"
+  short_description: "Compare sources and write a cited brief"
+  default_prompt: "Use $weiming-research-brief to compare the supplied materials and identify unresolved claims."

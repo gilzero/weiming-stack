@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 
-const root = join(dirname(import.meta.dir), 'skills/fold-aware-design')
+const root = join(dirname(import.meta.dir), 'skills/weiming-fold-aware-design')
 let project
 
 beforeEach(() => {

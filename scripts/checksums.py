@@ -12,32 +12,32 @@ from scripts.bundle import ROOT, iter_bundle_files
 CLAUDE_MANIFEST_KEYS = ("name", "version", "description", "author")
 PAIRED_RUNTIME_FILES = (
     (
-        "skills/apple-hig-native/scripts/contrast.py",
-        "skills/apple-hig-web/scripts/contrast.py",
+        "skills/weiming-apple-hig-native/scripts/contrast.py",
+        "skills/weiming-apple-hig-web/scripts/contrast.py",
     ),
     (
-        "skills/apple-hig-native/scripts/hig_page.py",
-        "skills/apple-hig-web/scripts/hig_page.py",
+        "skills/weiming-apple-hig-native/scripts/hig_page.py",
+        "skills/weiming-apple-hig-web/scripts/hig_page.py",
     ),
     (
-        "skills/apple-visionos/references/scenes.md",
-        "skills/apple-mr/references/scenes.md",
+        "skills/weiming-apple-visionos/references/scenes.md",
+        "skills/weiming-apple-mr/references/scenes.md",
     ),
     (
-        "skills/apple-visionos/references/spatial-ui.md",
-        "skills/apple-mr/references/spatial-ui.md",
+        "skills/weiming-apple-visionos/references/spatial-ui.md",
+        "skills/weiming-apple-mr/references/spatial-ui.md",
     ),
     (
-        "skills/apple-mr/scripts/sdk_lookup.py",
-        "skills/apple-ar/scripts/sdk_lookup.py",
+        "skills/weiming-apple-mr/scripts/sdk_lookup.py",
+        "skills/weiming-apple-ar/scripts/sdk_lookup.py",
     ),
     (
-        "skills/apple-mr/scripts/usdz_report.py",
-        "skills/apple-ar/scripts/usdz_report.py",
+        "skills/weiming-apple-mr/scripts/usdz_report.py",
+        "skills/weiming-apple-ar/scripts/usdz_report.py",
     ),
     (
-        "skills/apple-mr/scripts/usdz_shrink.py",
-        "skills/apple-ar/scripts/usdz_shrink.py",
+        "skills/weiming-apple-mr/scripts/usdz_shrink.py",
+        "skills/weiming-apple-ar/scripts/usdz_shrink.py",
     ),
 )
 

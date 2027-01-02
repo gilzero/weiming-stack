@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Apple On-Device AI"
+  short_description: "Build FoundationModels, Core ML, Vision and Speech"
+  default_prompt: "Use $weiming-apple-on-device-ai to audit our FoundationModels, Core ML or Vision pipeline and model budgets."

@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "WeChat Release"
+  short_description: "Preflight and upload WeChat Mini Programs and games"
+  default_prompt: "Use $weiming-wechat-release to run an offline preflight and check package budgets before upload."

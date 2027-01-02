@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Mobile IAP"
+  short_description: "Implement StoreKit 2, Play Billing 8+ and webhooks"
+  default_prompt: "Use $weiming-mobile-iap to audit our StoreKit 2, Play Billing and subscription paywall compliance."

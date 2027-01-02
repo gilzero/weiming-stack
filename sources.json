@@ -1,75 +1,115 @@
 {
-  "apple-ar": {
+  "weiming-apple-ar": {
     "repository": "gilzero/apple-ar-skill",
     "revision": "688529c339975b70e6d050f0dae4e0cff153ffee",
     "path": "skills/apple-ar"
   },
-  "apple-hig-native": {
+  "weiming-apple-hig-native": {
     "repository": "gilzero/apple-hig-skills",
     "revision": "0330533132fb9dba62a062ebf323ed4a5f8e533c",
     "path": "skills/apple-hig-native"
   },
-  "apple-hig-web": {
+  "weiming-apple-hig-web": {
     "repository": "gilzero/apple-hig-skills",
     "revision": "0330533132fb9dba62a062ebf323ed4a5f8e533c",
     "path": "skills/apple-hig-web"
   },
-  "apple-mr": {
+  "weiming-apple-mr": {
     "repository": "gilzero/apple-mr-skill",
     "revision": "0365c88bb9fb42df8e5cc7cca3324187b7adb38e",
     "path": "skills/apple-mr"
   },
-  "apple-visionos": {
+  "weiming-apple-visionos": {
     "repository": "gilzero/apple-visionos-skills",
     "revision": "9efb719abf3c19df8d7f845993124703ec47f2aa",
     "path": "skills/visionos-specialist"
   },
-  "apple-product-page-assets": {
+  "weiming-apple-product-page-assets": {
     "repository": "gilzero/apple-product-page-assets-skill",
     "revision": "fc703757b476ff0d9258493e01c1466917f91885",
     "path": "."
   },
-  "fold-aware-design": {
+  "weiming-fold-aware-design": {
     "repository": "gilzero/fold-aware-design",
     "revision": "1c5394a8193d0294da943184fdd33be351dfe345",
     "path": "."
   },
-  "apple-liquid-glass": {
+  "weiming-apple-liquid-glass": {
     "repository": "gilzero/liquid-glass-modernization",
     "revision": "af82fde5d98f83c944d7691def044aed720e736c",
     "path": "."
   },
-  "wechat-miniprogram-native": {
+  "weiming-wechat-miniprogram-native": {
     "repository": "gilzero/wechat-miniprogram-native",
     "revision": "20a8f3cab4a31f86ec2375cfbf2df36e2e72fa90",
     "path": "."
   },
-  "wechat-minigame": {
+  "weiming-wechat-minigame": {
     "repository": "gilzero/weixin-game-skill",
     "revision": "8e6b36cc9c8e9b2ebbd70156ed9adccd6b64fd3e",
     "path": "skills/weixin-game"
   },
-  "specialty-coffee-atlas": {
+  "weiming-specialty-coffee-atlas": {
     "repository": "gilzero/coffee-planet",
     "revision": "22ceb0779550939fa1e38d276811a516d292f95c",
     "path": "skills/skills/specialty-coffee-atlas"
   },
-  "research-brief": {
+  "weiming-research-brief": {
     "repository": "gilzero/case-agent",
     "revision": "b337fad890ab0d89149d3d78370788edcc642b30",
     "path": "src/lib/server/agent/skills/research-brief"
   },
-  "evidence-update": {
+  "weiming-evidence-update": {
     "repository": "gilzero/case-agent",
     "revision": "b337fad890ab0d89149d3d78370788edcc642b30",
     "path": "src/lib/server/agent/skills/evidence-update"
   },
-  "apple-release": {
+  "weiming-apple-release": {
     "repository": "gilzero/weiming-stack",
-    "path": "skills/apple-release"
+    "path": "skills/weiming-apple-release"
   },
-  "android-release": {
+  "weiming-android-release": {
     "repository": "gilzero/weiming-stack",
-    "path": "skills/android-release"
+    "path": "skills/weiming-android-release"
+  },
+  "weiming-android-store-assets": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-android-store-assets"
+  },
+  "weiming-apple-on-device-ai": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-apple-on-device-ai"
+  },
+  "weiming-wechat-release": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-wechat-release"
+  },
+  "weiming-sveltekit-cloudflare": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-sveltekit-cloudflare"
+  },
+  "weiming-apple-cli-bootstrap": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-apple-cli-bootstrap"
+  },
+  "weiming-mobile-iap": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-mobile-iap"
+  },
+  "weiming-apple-system-surfaces": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-apple-system-surfaces"
+  },
+  "weiming-china-app-compliance": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-china-app-compliance"
+  },
+  "weiming-place-atlas-curation": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-place-atlas-curation"
+  },
+  "weiming-pre-ship-sweep": {
+    "repository": "gilzero/weiming-stack",
+    "path": "skills/weiming-pre-ship-sweep"
   }
 }

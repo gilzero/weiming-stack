@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Apple Mixed Reality"
+  short_description: "Build mixed reality scenes with physical interaction"
+  default_prompt: "Use $weiming-apple-mr to diagnose occlusion and tracking in this room-scale scene."

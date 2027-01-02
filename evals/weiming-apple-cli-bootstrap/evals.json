@@ -1,0 +1,27 @@
+{
+  "skill_name": "weiming-apple-cli-bootstrap",
+  "evals": [
+    {
+      "id": 1,
+      "name": "privacy-manifest-and-signing-audit",
+      "prompt": "Audit our XcodeGen project.yml, automatic signing and PrivacyInfo.xcprivacy before we ship to TestFlight. Do not upload anything.",
+      "files": [],
+      "assertions": [
+        "Runs audit_privacy_manifest.py offline",
+        "Matches Required Reason APIs (UserDefaults CA92.1, FileTimestamp C617.1, SystemBootTime 35F9.1, DiskSpace E174.1, ActiveKeyboards 54BD.1) against PrivacyInfo.xcprivacy",
+        "Checks ITSAppUsesNonExemptEncryption and CODE_SIGN_STYLE: Automatic without requiring Xcode UI or Fastlane"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "multi-target-bootstrap",
+      "prompt": "Bootstrap a CLI-drivable iOS app with a widget extension and unit test target using XcodeGen and appship.",
+      "files": [],
+      "assertions": [
+        "Generates project.yml with parent-relative extension bundle IDs (.widgets, .tests)",
+        "Keeps ExportOptions.plist at method app-store-connect without committing credentials or profiles",
+        "Wires make qc with swiftformat, swiftlint --strict and xcodebuild"
+      ]
+    }
+  ]
+}

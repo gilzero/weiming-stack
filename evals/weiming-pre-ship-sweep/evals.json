@@ -1,0 +1,28 @@
+{
+  "skill_name": "weiming-pre-ship-sweep",
+  "evals": [
+    {
+      "id": 1,
+      "name": "multi-lane-ship-check-audit",
+      "prompt": "Run a pre-ship sweep audit on this repository before release. Check every applicable platform lane offline without modifying files or uploading anything.",
+      "files": [],
+      "assertions": [
+        "Runs sweep_repo.py offline across all detected platform lanes",
+        "Makes zero file edits in audit mode and never triggers store uploads or live deploys",
+        "Leads with a 1-line Ship or Not yet verdict followed by lane tables with file:line evidence",
+        "Explicitly separates code-verified checks from real-device and live-console verifications"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "scoped-china-and-iap-sweep",
+      "prompt": "Is our iOS + Cloudflare Worker app ready to ship in mainland China with subscriptions? Fix only safe mechanical blockers and tell me what still needs a human or device.",
+      "files": [],
+      "assertions": [
+        "Invokes sweep_repo.py with --china so apple, worker, iap and china compliance lanes all run",
+        "Applies only safe mechanical fixes and escalates store uploads, credential rotation, D1 migrations and MIIT/CAC filings to Needs a human with owning skills named",
+        "Re-runs verification commands after mechanical edits and prints verbatim results"
+      ]
+    }
+  ]
+}

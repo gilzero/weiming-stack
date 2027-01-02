@@ -1,0 +1,28 @@
+{
+  "skill_name": "weiming-apple-on-device-ai",
+  "evals": [
+    {
+      "id": 1,
+      "name": "foundation-models-availability-and-structured-output",
+      "prompt": "Add an on-device summary feature for user notes in our iOS 27 SwiftUI app using Apple FoundationModels. Make sure it works gracefully when Apple Intelligence is unavailable.",
+      "files": [],
+      "assertions": [
+        "Checks SystemLanguageModel.default.availability before creating or calling a session",
+        "Uses @Generable and @Guide for structured Swift output instead of raw JSON regex parsing",
+        "Handles LanguageModelSession.GenerationError including refusal and context-window limits without try?",
+        "States that real hardware verification is required for availability and latency"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "coreml-vision-budget-audit",
+      "prompt": "Audit our Core ML pose tracking model and Swift inference loop for memory, bundle size and thermal issues.",
+      "files": [],
+      "assertions": [
+        "Runs inspect_ml_assets.py to measure .mlpackage/.mlmodel byte footprint against the 50 MB bundled budget",
+        "Keeps inference off MainActor and observes ProcessInfo.processInfo.thermalState",
+        "Recommends Vision Swift requests or float16/int8/int4 quantization where applicable"
+      ]
+    }
+  ]
+}

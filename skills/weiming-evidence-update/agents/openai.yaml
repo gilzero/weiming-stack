@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Evidence Update"
+  short_description: "Propose focused edits from new evidence"
+  default_prompt: "Use $weiming-evidence-update to show which sections of this document need revision and why."

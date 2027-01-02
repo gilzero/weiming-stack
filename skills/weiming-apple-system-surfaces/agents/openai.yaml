@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Apple System Surfaces"
+  short_description: "Build WidgetKit, Live Activities and App Intents"
+  default_prompt: "Use $weiming-apple-system-surfaces to audit our WidgetKit, Live Activities, App Groups and AppIntents setup."

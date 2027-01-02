@@ -1,0 +1,27 @@
+{
+  "skill_name": "weiming-mobile-iap",
+  "evals": [
+    {
+      "id": 1,
+      "name": "storekit2-and-paywall-review",
+      "prompt": "Review our iOS StoreKit 2 subscription implementation and .storekit config for App Review Guideline 3.1.2 compliance.",
+      "files": [],
+      "assertions": [
+        "Runs check_billing_setup.py offline",
+        "Verifies launch-time Transaction.updates listener, VerificationResult checking, transaction.finish() and Restore Purchases (AppStore.sync())",
+        "Checks App Review 3.1.2 disclosures (title, period, price, auto-renewal terms, Privacy Policy and EULA/Terms links on paywall and metadata)"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "play-billing-v8-and-webhooks",
+      "prompt": "Migrate our Android subscription flow off Play Billing 7 and wire server validation.",
+      "files": [],
+      "assertions": [
+        "Upgrades to Google Play Billing Library 8+ using ProductDetails instead of SkuDetails",
+        "Ensures initial purchases are acknowledged within 3 days via acknowledgePurchase or server acknowledgement",
+        "Validates subscriptions server-side with purchases.subscriptionsv2.get triggered by RTDN Pub/Sub notifications"
+      ]
+    }
+  ]
+}

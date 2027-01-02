@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Apple CLI Bootstrap"
+  short_description: "Scaffold XcodeGen, appship and PrivacyInfo setups"
+  default_prompt: "Use $weiming-apple-cli-bootstrap to audit our project.yml, automatic signing and PrivacyInfo.xcprivacy manifest."

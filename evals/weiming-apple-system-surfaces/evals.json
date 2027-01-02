@@ -1,0 +1,27 @@
+{
+  "skill_name": "weiming-apple-system-surfaces",
+  "evals": [
+    {
+      "id": 1,
+      "name": "live-activity-and-app-group-audit",
+      "prompt": "Audit our WidgetKit and ActivityKit Live Activity targets before release. Check App Groups, APNs payload limits and Liquid Glass rendering.",
+      "files": [],
+      "assertions": [
+        "Runs audit_surfaces.py offline",
+        "Checks NSSupportsLiveActivities, matching App Group entitlements across targets and containerBackground(for: .widget)",
+        "Enforces the 4 KB APNs Live Activity payload limit and flags synchronous network calls inside widget views"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "control-widget-and-app-intents",
+      "prompt": "Add a Control Center toggle and Siri App Shortcut for starting a session in our iOS 27 app.",
+      "files": [],
+      "assertions": [
+        "Uses ControlWidget with StaticControlConfiguration or AppIntentControlConfiguration and an AppIntent",
+        "Declares AppShortcutsProvider with concise phrases containing applicationName and modern presentation initializers",
+        "Distinguishes simulator checks from real-device verification for Siri and APNs pushes"
+      ]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import tempfile
 from dataclasses import dataclass
@@ -17,28 +18,51 @@ from scripts.bundle import ROOT, iter_skill_files, parse_skill_frontmatter
 class ConsumerProject:
     skills_dir: str
     skill_names: tuple[str, ...]
+    export_aliases: tuple[tuple[str, str], ...] = ()
+
+    def target_name(self, skill_name: str) -> str:
+        for source, target in self.export_aliases:
+            if source == skill_name:
+                return target
+        return skill_name
+
+    def source_name(self, exported_name: str) -> str:
+        for source, target in self.export_aliases:
+            if target == exported_name:
+                return source
+        return exported_name
 
 
 CONSUMER_PROJECTS: dict[str, ConsumerProject] = {
     "case-agent": ConsumerProject(
-        "src/lib/server/agent/skills", ("evidence-update", "research-brief")
+        "src/lib/server/agent/skills",
+        ("weiming-evidence-update", "weiming-research-brief"),
+        export_aliases=(
+            ("weiming-evidence-update", "evidence-update"),
+            ("weiming-research-brief", "research-brief"),
+        ),
     ),
-    "coffee-planet": ConsumerProject("skills/skills", ("specialty-coffee-atlas",)),
+    "coffee-planet": ConsumerProject(
+        "skills/skills",
+        ("weiming-specialty-coffee-atlas",),
+        export_aliases=(("weiming-specialty-coffee-atlas", "specialty-coffee-atlas"),),
+    ),
     "health-game-beta": ConsumerProject(
-        ".agents/skills", ("apple-liquid-glass", "wechat-minigame")
+        ".agents/skills", ("weiming-apple-liquid-glass", "weiming-wechat-minigame")
     ),
-    "xiangqi-weiming": ConsumerProject(".agents/skills", ("wechat-minigame",)),
+    "xiangqi-weiming": ConsumerProject(".agents/skills", ("weiming-wechat-minigame",)),
 }
 SNAPSHOT_MANIFEST_NAME = ".weiming-stack.json"
-LEGACY_WECHAT_GAME_LOCK_KEYS = ("weixin-game", "wechat-minigame")
+LEGACY_WECHAT_GAME_LOCK_KEYS = ("weixin-game", "wechat-minigame", "weiming-wechat-minigame")
 
 
 class SyncConflict(ValueError):
     pass
 
 
-def export_skill_snapshot(skill_name: str) -> dict[str, bytes]:
+def export_skill_snapshot(skill_name: str, *, exported_name: str | None = None) -> dict[str, bytes]:
     directory = ROOT / "skills" / skill_name
+    target_name = exported_name or skill_name
     is_case_agent_skill = skill_name in CONSUMER_PROJECTS["case-agent"].skill_names
     exported_files: dict[str, bytes] = {}
     for file_path in iter_skill_files(directory):
@@ -53,12 +77,25 @@ def export_skill_snapshot(skill_name: str) -> dict[str, bytes]:
             raise SyncConflict(f"Missing Case Agent instructions for {skill_name}")
         version = str(meta["metadata"]["version"])
         exported_header = yaml.safe_dump(
-            {"name": skill_name, "description": meta["description"], "version": version},
+            {"name": target_name, "description": meta["description"], "version": version},
             sort_keys=False,
             allow_unicode=True,
             width=10000,
         )
         exported_files["SKILL.md"] = f"---\n{exported_header}---\n{instructions}".encode()
+    elif target_name != skill_name:
+        skill_md = exported_files["SKILL.md"].decode()
+        skill_md = re.sub(
+            rf"(?m)^name:\s*{re.escape(skill_name)}\s*$",
+            f"name: {target_name}",
+            skill_md,
+            count=1,
+        )
+        exported_files["SKILL.md"] = skill_md.encode()
+        if "agents/openai.yaml" in exported_files:
+            openai_yaml = exported_files["agents/openai.yaml"].decode()
+            openai_yaml = openai_yaml.replace(f"${skill_name}", f"${target_name}")
+            exported_files["agents/openai.yaml"] = openai_yaml.encode()
     return exported_files
 
 
@@ -89,8 +126,11 @@ def plan_project_updates(repo: Path, *, prune_retired: bool = False) -> dict[Pat
     )
     desired: dict[Path, bytes] = {}
     for skill_name in consumer.skill_names:
-        for relative, content in export_skill_snapshot(skill_name).items():
-            target = destination / skill_name / relative
+        target_name = consumer.target_name(skill_name)
+        for relative, content in export_skill_snapshot(
+            skill_name, exported_name=target_name
+        ).items():
+            target = destination / target_name / relative
             if target.resolve() != target:
                 raise SyncConflict(f"Unexpected link at {target}")
             desired[target] = content
@@ -109,7 +149,7 @@ def plan_project_updates(repo: Path, *, prune_retired: bool = False) -> dict[Pat
     desired[manifest_path] = (
         json.dumps(manifest_payload, indent=manifest_indent, sort_keys=True) + "\n"
     ).encode()
-    if "wechat-minigame" in consumer.skill_names:
+    if "weiming-wechat-minigame" in consumer.skill_names:
         registry_path = repo / "skills-lock.json"
         if registry_path.is_symlink():
             raise SyncConflict(f"Unexpected link {registry_path}")
@@ -183,9 +223,10 @@ def apply_project_updates(repo: Path, updates: dict[Path, bytes | None]) -> None
                 parent = parent.parent
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
-        source = (
-            ROOT / "skills" / target.relative_to(skills_root) if target.parent != repo else None
-        )
+        source = None
+        if target.parent != repo:
+            rel_parts = target.relative_to(skills_root).parts
+            source = ROOT / "skills" / consumer.source_name(rel_parts[0]) / Path(*rel_parts[1:])
         mode = 0o755 if source and os.access(source, os.X_OK) else 0o644
         with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as tmp:
             tmp.write(content)

@@ -1,6 +1,0 @@
-# @file: openai.yaml
-# @desc: Configure skill display and prompt
-interface:
-  display_name: "Apple HIG for Native Apps"
-  short_description: "Design and review native Apple interfaces"
-  default_prompt: "Use $apple-hig-native to review this screen’s navigation, hierarchy and accessibility."

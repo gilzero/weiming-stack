@@ -16,7 +16,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   checkExceptions,
   readExceptions,
-} from "../skills/specialty-coffee-atlas/scripts/check-channel-gaps.ts";
+} from "../skills/weiming-specialty-coffee-atlas/scripts/check-channel-gaps.ts";
 
 const root = dirname(import.meta.dir);
 let scratch = "";
@@ -83,7 +83,7 @@ enum CatalogAudit {
     join(repo, "Ledger.swift"),
     'enum CatalogAudit {\n  static let missingOfficialChannel: Set<String> = ["barista-hk"]\n}\n',
   );
-  const script = join(root, "skills/specialty-coffee-atlas/scripts/check-channel-gaps.ts");
+  const script = join(root, "skills/weiming-specialty-coffee-atlas/scripts/check-channel-gaps.ts");
   const ok = Bun.spawnSync(["bun", script, "HEAD", "Ledger.swift"], {
     cwd: repo,
     stdout: "pipe",
@@ -106,7 +106,7 @@ enum CatalogAudit {
 });
 
 test("wx-doc isolates per-user cache, resolves aliases offline, and blocks external URLs", () => {
-  const script = join(root, "skills/wechat-minigame/scripts/wx-doc.sh");
+  const script = join(root, "skills/weiming-wechat-minigame/scripts/wx-doc.sh");
   const uid = userInfo().uid;
   const cacheDir = join(scratch, `wx-doc-${uid}`);
   mkdirSync(cacheDir, { mode: 0o700 });
@@ -154,7 +154,7 @@ test("wx-doc isolates per-user cache, resolves aliases offline, and blocks exter
 });
 
 test("capture_variants rejects booted and restores unknown simulator traits cleanly", () => {
-  const script = join(root, "skills/apple-liquid-glass/scripts/capture_variants.sh");
+  const script = join(root, "skills/weiming-apple-liquid-glass/scripts/capture_variants.sh");
   const rejected = Bun.spawnSync(["bash", script, "booted", scratch, "shot"], {
     stdout: "pipe",
     stderr: "pipe",
@@ -220,7 +220,7 @@ test("liquid-glass audit_scan flags compatibility keys and legacy bar workaround
     join(app, "Screen.swift"),
     "struct Screen {\n  func body() { scrollEdgeEffectStyle(.soft, for: .top) }\n}\n",
   );
-  const scanner = join(root, "skills/apple-liquid-glass/scripts/audit_scan.py");
+  const scanner = join(root, "skills/weiming-apple-liquid-glass/scripts/audit_scan.py");
   const scan = Bun.spawnSync(["uv", "run", "--no-project", "--python", "3.12", scanner, app], {
     stdout: "pipe",
     stderr: "pipe",

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Plan } from "../skills/apple-product-page-assets/scripts/assets.ts";
+import type { Plan } from "../skills/weiming-apple-product-page-assets/scripts/assets.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "apple-page-test-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -225,7 +225,7 @@ function mockSendAscRequest(method: string, resourcePath: string, body: Body) {
   }
   return { data: null };
 }
-mock.module("../skills/apple-product-page-assets/scripts/asc.ts", () => ({
+mock.module("../skills/weiming-apple-product-page-assets/scripts/asc.ts", () => ({
   fetchResource: mockFetchResource,
   fetchAllResources: mockFetchAllResources,
   sendAscRequest: mockSendAscRequest,
@@ -235,8 +235,8 @@ mock.module("../skills/apple-product-page-assets/scripts/asc.ts", () => ({
     throw new Error("Unexpected transfer");
   },
 }));
-const { runAssetsCommand } = await import("../skills/apple-product-page-assets/scripts/assets.ts");
-const { runPublishCommand } = await import("../skills/apple-product-page-assets/scripts/publish.ts");
+const { runAssetsCommand } = await import("../skills/weiming-apple-product-page-assets/scripts/assets.ts");
+const { runPublishCommand } = await import("../skills/weiming-apple-product-page-assets/scripts/publish.ts");
 const publish = (command: string, ...args: string[]) => runPublishCommand([command, file, receipt, ...args]);
 
 test("rejects empty and malformed plans offline", async () => {

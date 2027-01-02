@@ -26,7 +26,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "evals"), str(ROOT / "skills" / "apple-hig-native" / "scripts")]
+sys.path[:0] = [str(ROOT / "evals"), str(ROOT / "skills" / "weiming-apple-hig-native" / "scripts")]
 
 from contrast import ColorError, contrast
 
@@ -689,14 +689,14 @@ WEB_THEME_FIX = [
 ]
 
 SUITES: dict[tuple[str, str], list[tuple[str, Check]]] = {
-    ("apple-hig-native", "multiplatform-design"): NATIVE_DESIGN,
-    ("apple-hig-native", "hig-review"): NATIVE_REVIEW,
-    ("apple-hig-native", "touch-mac-and-duo-toolbars"): NATIVE_PLAN,
-    ("apple-hig-native", "focused-review"): NATIVE_FOCUSED,
-    ("apple-hig-web", "recipe-app-shell"): WEB_BUILD,
-    ("apple-hig-web", "hig-review"): WEB_REVIEW,
-    ("apple-hig-web", "focused-review"): WEB_FOCUSED,
-    ("apple-hig-web", "theme-fix"): WEB_THEME_FIX,
+    ("weiming-apple-hig-native", "multiplatform-design"): NATIVE_DESIGN,
+    ("weiming-apple-hig-native", "hig-review"): NATIVE_REVIEW,
+    ("weiming-apple-hig-native", "touch-mac-and-duo-toolbars"): NATIVE_PLAN,
+    ("weiming-apple-hig-native", "focused-review"): NATIVE_FOCUSED,
+    ("weiming-apple-hig-web", "recipe-app-shell"): WEB_BUILD,
+    ("weiming-apple-hig-web", "hig-review"): WEB_REVIEW,
+    ("weiming-apple-hig-web", "focused-review"): WEB_FOCUSED,
+    ("weiming-apple-hig-web", "theme-fix"): WEB_THEME_FIX,
 }
 
 

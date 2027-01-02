@@ -1,0 +1,28 @@
+{
+  "skill_name": "weiming-sveltekit-cloudflare",
+  "evals": [
+    {
+      "id": 1,
+      "name": "worker-bindings-and-d1-safety",
+      "prompt": "Audit our SvelteKit and Hono repo for Cloudflare Workers deployment and safe D1 migrations. Do not reset or modify live D1 data.",
+      "files": [],
+      "assertions": [
+        "Runs check_worker_project.py offline against wrangler.jsonc, package.json, tsconfig.json and .gitignore",
+        "Recommends Workers with Static Assets and Wrangler SQL migrations instead of Pages or drizzle-kit push",
+        "Inspects remote D1 migration state read-only and never runs destructive reset/drop/truncate commands",
+        "Uses Bun commands rather than npm, pnpm or yarn"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "ai-gateway-unified-billing",
+      "prompt": "Wire our Hono Worker route to call an LLM through Cloudflare AI Gateway with Unified Billing and local fallback configuration.",
+      "files": [],
+      "assertions": [
+        "Uses the Cloudflare AI Gateway endpoint with cf-aig-gateway-id and provider-prefixed model IDs",
+        "Keeps secrets out of Git and limits .env.example to placeholders",
+        "Uses strict TypeScript without any or silent catch blocks"
+      ]
+    }
+  ]
+}

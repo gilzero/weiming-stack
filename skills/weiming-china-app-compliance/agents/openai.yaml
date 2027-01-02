@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "China App Compliance"
+  short_description: "Audit MIIT ICP, CAC AI, PIPL and China store rules"
+  default_prompt: "Use $weiming-china-app-compliance to audit our app for MIIT ICP, CAC AIGC and PIPL readiness."

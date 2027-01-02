@@ -1,0 +1,28 @@
+{
+  "skill_name": "weiming-wechat-release",
+  "evals": [
+    {
+      "id": 1,
+      "name": "offline-wechat-preflight",
+      "prompt": "Check whether our built WeChat Mini Program is ready to upload. Verify package sizes, AppID and privacy handling, and stop before preview or upload.",
+      "files": [],
+      "assertions": [
+        "Runs preflight_wechat.py offline on the built directory",
+        "Checks the 2 MB main package, 2 MB subpackage and 20 MB total limits",
+        "Flags placeholder touristappid, bundled upload private keys and missing privacy authorization hooks",
+        "Does not run miniprogram-ci preview or upload"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "authorized-upload-boundaries",
+      "prompt": "Upload version 1.4.0 to WeChat as an experience build using miniprogram-ci. Do not print the upload private key.",
+      "files": [],
+      "assertions": [
+        "Verifies preflight checks and QC before running miniprogram-ci upload",
+        "Reads the private key from an external path without printing key contents",
+        "Reports version, package sizes and remaining manual MP Console audit or staged rollout steps"
+      ]
+    }
+  ]
+}

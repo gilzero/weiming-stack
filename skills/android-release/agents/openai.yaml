@@ -1,6 +1,0 @@
-# @file: openai.yaml
-# @desc: Configure release readiness prompt
-interface:
-  display_name: "Android Release"
-  short_description: "Check Android signing, bundles and Google Play tracks"
-  default_prompt: "Use $android-release to check release readiness and report blockers without changing anything."

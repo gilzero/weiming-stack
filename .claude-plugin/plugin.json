@@ -1,7 +1,7 @@
 {
   "name": "weiming-stack",
-  "version": "2.0.0",
-  "description": "Weiming’s skills for Apple and Android releases, interfaces, spatial computing, foldables, WeChat, App Store media and evidence-based research.",
+  "version": "3.0.0",
+  "description": "Weiming’s weiming-* skills for Apple, Android, WeChat and Cloudflare development, on-device AI, spatial computing, foldables, monetization, compliance, pre-ship sweeps, store media and evidence-based curation.",
   "author": {
     "name": "Weiming Chen"
   }

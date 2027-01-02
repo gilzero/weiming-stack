@@ -1,6 +1,0 @@
-# @file: openai.yaml
-# @desc: Configure skill display and prompt
-interface:
-  display_name: "Apple AR"
-  short_description: "Build and design AR for Apple platforms"
-  default_prompt: "Use $apple-ar to plan and build this AR feature with ARKit and RealityKit on the current SDK."

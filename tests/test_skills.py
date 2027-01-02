@@ -67,14 +67,14 @@ class BundleTests(unittest.TestCase):
                     (ROOT / replica_rel).read_bytes(),
                 )
         mr_target = (
-            (SKILLS / "apple-mr/scripts/typecheck.sh")
+            (SKILLS / "weiming-apple-mr/scripts/typecheck.sh")
             .read_text()
             .split("version=", 1)[1]
             .splitlines()[0]
         )
-        self.assertIn(f"visionOS {mr_target}", (SKILLS / "apple-mr/SKILL.md").read_text())
-        assets_ts = (SKILLS / "apple-product-page-assets/scripts/assets.ts").read_text()
-        preview_sh = (SKILLS / "apple-product-page-assets/scripts/preview.sh").read_text()
+        self.assertIn(f"visionOS {mr_target}", (SKILLS / "weiming-apple-mr/SKILL.md").read_text())
+        assets_ts = (SKILLS / "weiming-apple-product-page-assets/scripts/assets.ts").read_text()
+        preview_sh = (SKILLS / "weiming-apple-product-page-assets/scripts/preview.sh").read_text()
         bounds = re.search(
             r"PREVIEW_DURATION_RANGE_SECONDS = \{ min: (\d+), max: (\d+) \}", assets_ts
         )
@@ -125,7 +125,7 @@ class BundleTests(unittest.TestCase):
                 subprocess.run(["xcrun", "swiftc", "-typecheck", *extra, path], check=True)
 
     def test_starter_imports(self) -> None:
-        starter = SKILLS / "wechat-minigame/assets/starter"
+        starter = SKILLS / "weiming-wechat-minigame/assets/starter"
         for script in starter.rglob("*.js"):
             for path in re.findall(r"""require\(['"](\..+?)['"]\)""", script.read_text()):
                 self.assertTrue((script.parent / path).with_suffix(".js").is_file(), path)

@@ -1,6 +1,0 @@
-# @file: openai.yaml
-# @desc: Configure skill display and prompt
-interface:
-  display_name: "Apple Liquid Glass"
-  short_description: "Move Apple apps to native Liquid Glass"
-  default_prompt: "Use $apple-liquid-glass to audit this app and plan its move to native Liquid Glass on iOS 27."

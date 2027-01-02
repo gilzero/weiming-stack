@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS = sorted((ROOT / "skills").glob("apple-hig-*"))
+SKILLS = sorted((ROOT / "skills").glob("weiming-apple-hig-*"))
 HIG_LOCK_PATH = ROOT / "evals/hig.lock.json"
 # The native copy of the bundled scripts is the one that gets edited, so import that one.
 sys.path[:0] = [str(ROOT / "evals"), str(SKILLS[0] / "scripts")]
@@ -142,7 +142,7 @@ def check_slugs(lock: dict) -> None:
     documents = [
         ROOT / "README.md",
         *(skill / "SKILL.md" for skill in SKILLS),
-        *ROOT.glob("skills/apple-hig-*/references/*.md"),
+        *ROOT.glob("skills/weiming-apple-hig-*/references/*.md"),
     ]
     for document in documents:
         unknown = cited_slugs(document.read_text()) - known
@@ -165,7 +165,7 @@ def sections(path: Path) -> dict[str, list[str]]:
 
 
 def check_contents_lines() -> None:
-    for reference in sorted(ROOT.glob("skills/apple-hig-*/references/*.md")):
+    for reference in sorted(ROOT.glob("skills/weiming-apple-hig-*/references/*.md")):
         listed = [
             line for line in reference.read_text().splitlines() if line.startswith("Contents: ")
         ]
@@ -218,7 +218,7 @@ def check_shared_text(lock: dict, update: bool) -> None:
 
 
 def check_hig_css() -> None:
-    path = ROOT / "skills" / "apple-hig-web" / "assets" / "hig.css"
+    path = ROOT / "skills" / "weiming-apple-hig-web" / "assets" / "hig.css"
     css = path.read_text()
     name = relative(path)
     if css.count("{") != css.count("}"):

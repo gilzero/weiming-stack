@@ -52,14 +52,14 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(list(self.codex.iterdir()), [])
 
     def test_preserves_independent_skills_and_restores_backups(self) -> None:
-        existing = self.codex / "apple-ar"
+        existing = self.codex / "weiming-apple-ar"
         existing.mkdir(parents=True)
-        original = "---\nname: apple-ar\n---\nMy local edits\n"
+        original = "---\nname: weiming-apple-ar\n---\nMy local edits\n"
         (existing / "SKILL.md").write_text(original)
         external = self.home / "my original"
         external.mkdir()
-        (external / "SKILL.md").write_text("---\nname: apple-mr\n---\n")
-        linked = self.codex / "apple-mr"
+        (external / "SKILL.md").write_text("---\nname: weiming-apple-mr\n---\n")
+        linked = self.codex / "weiming-apple-mr"
         linked.symlink_to("../../my original")
         other = self.codex / "unrelated"
         other.write_text("keep")
@@ -80,7 +80,7 @@ class SetupTests(unittest.TestCase):
 
     def test_invalid_adoption_fails_before_writes(self) -> None:
         self.claude.mkdir(parents=True)
-        broken = self.claude / "wechat-minigame"
+        broken = self.claude / "weiming-wechat-minigame"
         broken.symlink_to("./absent")
         self.setup_stack("--adopt", success=False)
         self.assertFalse(self.codex.exists())
@@ -94,11 +94,11 @@ class SetupTests(unittest.TestCase):
         project.mkdir()
         self.environment["CLAUDE_CONFIG_DIR"] = str(self.home / "custom")
         self.setup_stack("--project", str(project), "--host", "claude")
-        self.assertTrue((project / ".claude/skills/apple-ar/SKILL.md").is_file())
+        self.assertTrue((project / ".claude/skills/weiming-apple-ar/SKILL.md").is_file())
         self.assertFalse((project / ".agents").exists())
         self.assertFalse((self.home / "custom").exists())
         self.setup_stack("--host", "claude")
-        self.assertTrue((self.home / "custom/skills/apple-ar/SKILL.md").is_file())
+        self.assertTrue((self.home / "custom/skills/weiming-apple-ar/SKILL.md").is_file())
         self.assertFalse(self.codex.exists())
         (project / ".agents").symlink_to(self.home / "custom")
         self.setup_stack("--project", str(project), success=False)
@@ -115,17 +115,19 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(
                 entry.read_bytes(), (ROOT / "skills" / skill / "SKILL.md").read_bytes()
             )
-        script = self.codex / "apple-hig-native/scripts/contrast.py"
+        script = self.codex / "weiming-apple-hig-native/scripts/contrast.py"
         result = subprocess.check_output(
             [sys.executable, script, "#000", "#fff"],
             text=True,
             env=self.environment,
         )
         self.assertIn("21.00", result)
-        self.assertTrue(os.access(self.codex / "wechat-minigame/scripts/wx-doc.sh", os.X_OK))
-        self.assertTrue((self.claude / "wechat-minigame/assets/starter/game.js").is_file())
+        self.assertTrue(
+            os.access(self.codex / "weiming-wechat-minigame/scripts/wx-doc.sh", os.X_OK)
+        )
+        self.assertTrue((self.claude / "weiming-wechat-minigame/assets/starter/game.js").is_file())
         self.setup_stack("--uninstall")
-        self.assertTrue((self.claude / "apple-ar").is_symlink())
+        self.assertTrue((self.claude / "weiming-apple-ar").is_symlink())
         self.setup_stack("--uninstall", root=root)
         self.assertEqual(list(self.claude.iterdir()), [])
 

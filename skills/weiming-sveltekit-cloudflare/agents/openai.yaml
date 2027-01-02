@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "SvelteKit Cloudflare"
+  short_description: "Build SvelteKit, Hono, D1, R2 and AI Gateway apps"
+  default_prompt: "Use $weiming-sveltekit-cloudflare to audit our wrangler.jsonc bindings, D1 migrations and strict TS setup."

@@ -21,7 +21,7 @@ qc:
 verify-skills:
 	bun test --check --timeout 60000 tests/*.test.js tests/*.test.ts
 	uv run --locked python evals/check.py
-	@for suite in apple-ar apple-mr apple-visionos; do \
+	@for suite in weiming-apple-ar weiming-apple-mr weiming-apple-visionos; do \
 		uv run --locked python -m unittest discover -s evals/$$suite || exit 1; \
 	done
 

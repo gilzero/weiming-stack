@@ -1,0 +1,6 @@
+# @file: openai.yaml
+# @desc: Configure skill display and prompt
+interface:
+  display_name: "Android Store Assets"
+  short_description: "Create and validate Google Play Store assets"
+  default_prompt: "Use $weiming-android-store-assets to validate our Google Play listings and screenshots offline."
