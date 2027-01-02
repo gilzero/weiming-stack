@@ -1,6 +1,7 @@
 ---
 name: apple-hig-web
 description: Apply Apple's current Human Interface Guidelines (2026 edition, Liquid Glass era) to web apps and websites, translating them into HTML, CSS and browser behavior. Use whenever a web UI should feel at home on iPhone, iPad or Mac, or should have Apple-quality structure and polish, such as "make it feel like a native iOS app", "Apple-style" or "iOS-like" design, a PWA or Home Screen web app, a mobile web app with a bottom tab bar, sheets or a sidebar, safe areas and the notch or Dynamic Island, Dynamic Type and system fonts on the web, system colors and dark mode, glass or frosted bars, 44px touch targets, a web view inside an iOS or Mac app, Sign in with Apple or Apple Pay buttons on a site, or reviewing a web interface against the HIG. Use it for any framework (Svelte, React, Vue, plain HTML, Tailwind) even when the HIG is not named but an Apple look or iOS-native feel is wanted. Not for native SwiftUI, UIKit or AppKit apps (use apple-hig-native), and not for Material Design or Android-style UI.
+license: MIT
 ---
 
 # Apple HIG for the web

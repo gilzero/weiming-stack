@@ -3,7 +3,7 @@
 """Resolve CSS custom properties per appearance without a browser.
 
 Enough of a parser for token files: comments, nested at-rules and style rules.
-Used by check.py (contrast of the hig.css tokens) and evals/grade.py.
+Used by check.py (contrast of the hig.css tokens) and evals/hig_grade.py.
 """
 
 from __future__ import annotations
@@ -51,7 +51,9 @@ def rules(css: str) -> list[Rule]:
         char = text[position]
         if char == "{":
             prelude = " ".join(text[start:position].split())
-            if prelude.startswith("@") and not prelude.startswith(("@font-face", "@page", "@property")):
+            if prelude.startswith("@") and not prelude.startswith(
+                ("@font-face", "@page", "@property")
+            ):
                 context.append(prelude)
                 stack.append(True)
                 start = position + 1
@@ -60,7 +62,9 @@ def rules(css: str) -> list[Rule]:
                 while end < len(text) and depth:
                     depth += {"{": 1, "}": -1}.get(text[end], 0)
                     end += 1
-                found.append(Rule(tuple(context), prelude, declarations(text[position + 1 : end - 1])))
+                found.append(
+                    Rule(tuple(context), prelude, declarations(text[position + 1 : end - 1]))
+                )
                 position = end - 1
                 start = end
         elif char == "}":
@@ -81,27 +85,41 @@ def applies(context: tuple[str, ...], appearance: Appearance) -> bool:
             return False
         if "prefers-contrast" in lowered and not appearance.more_contrast:
             return False
-        if re.search(r"prefers-reduced-(motion|transparency)|forced-colors|-webkit-touch-callout", lowered):
+        if re.search(
+            r"prefers-reduced-(motion|transparency)|forced-colors|-webkit-touch-callout", lowered
+        ):
             return False
     return True
 
 
-def tokens(css: str, appearance: Appearance = Appearance(), scope: str | None = None) -> dict[str, str]:
+def tokens(
+    css: str, appearance: Appearance = Appearance(), scope: str | None = None
+) -> dict[str, str]:
     """Custom properties on the root, plus those of one class scope (such as .hig-elevated) if given."""
     found: dict[str, str] = {}
     for selectors in (ROOT_SELECTORS, (scope,) if scope else ()):
         for rule in rules(css):
             names = [part.strip() for part in rule.selector.split(",")]
             if any(name in selectors for name in names) and applies(rule.context, appearance):
-                found.update({name: value for name, value in rule.declarations.items() if name.startswith("--")})
+                found.update(
+                    {
+                        name: value
+                        for name, value in rule.declarations.items()
+                        if name.startswith("--")
+                    }
+                )
     return found
 
 
 def resolve(value: str, table: dict[str, str], appearance: Appearance = Appearance()) -> str:
     """Expand var() and light-dark() until a plain value is left."""
     for _ in range(20):
-        expanded = VAR.sub(lambda match: table.get(match.group(1), match.group(2) or match.group(0)), value)
-        expanded = LIGHT_DARK.sub(lambda match: match.group(2 if appearance.dark else 1).strip(), expanded)
+        expanded = VAR.sub(
+            lambda match: table.get(match.group(1), match.group(2) or match.group(0)), value
+        )
+        expanded = LIGHT_DARK.sub(
+            lambda match: match.group(2 if appearance.dark else 1).strip(), expanded
+        )
         if expanded == value:
             break
         value = expanded
@@ -110,4 +128,8 @@ def resolve(value: str, table: dict[str, str], appearance: Appearance = Appearan
 
 def enclosing(css: str, needle: str) -> list[tuple[str, ...]]:
     """At-rule preludes around every rule whose declarations mention needle."""
-    return [rule.context for rule in rules(css) if any(needle in value for value in rule.declarations.values())]
+    return [
+        rule.context
+        for rule in rules(css)
+        if any(needle in value for value in rule.declarations.values())
+    ]

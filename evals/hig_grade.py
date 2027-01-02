@@ -1,8 +1,8 @@
-# @file: grade.py
+# @file: hig_grade.py
 # @desc: grade HIG skill eval outputs
 """Grade every run in an iteration folder and write grading.json beside each.
 
-Usage: python3 evals/grade.py <workspace>/iteration-N
+Usage: python3 evals/hig_grade.py <workspace>/iteration-N
 
 A run lives at <iteration>/eval-<id>-<name>/<with_skill|without_skill>/run-<n>/outputs.
 The checks are mechanical, of four kinds:
@@ -20,15 +20,16 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Callable
 
-REPO = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(REPO / "evals"), str(REPO / "skills" / "apple-hig-native" / "scripts")]
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "evals"), str(ROOT / "skills" / "apple-hig-native" / "scripts")]
 
 from contrast import ColorError, contrast
+
 from csstokens import Appearance, enclosing, resolve, tokens
 
 CODE_SUFFIXES = (".swift", ".html", ".css", ".js")
@@ -199,7 +200,10 @@ def viewport(required: str = "", forbidden: str = "") -> Check:
         if required:
             key, _, value = required.partition("=")
             return settings.get(key) == value, f"viewport: {reader.content}"
-        locked = settings.get("user-scalable") in ("no", "0") or settings.get("maximum-scale") in ("1", "1.0")
+        locked = settings.get("user-scalable") in ("no", "0") or settings.get("maximum-scale") in (
+            "1",
+            "1.0",
+        )
         return not locked, f"viewport: {reader.content}"
 
     return check
@@ -215,7 +219,11 @@ def dynamic_type_is_limited(run: Run) -> Result:
     guard = re.compile(r"-webkit-touch-callout|pointer:\s*coarse|hover:\s*none", re.IGNORECASE)
     if all(any(guard.search(prelude) for prelude in context) for context in contexts):
         return True, "inside " + " / ".join(contexts[0])
-    reset = re.search(r"@media[^{]*(?:pointer:\s*fine|hover:\s*hover)[^{]*\{\s*(?:html|:root)[^{]*\{[^}]*font(?:-size)?\s*:", css, FLAGS)
+    reset = re.search(
+        r"@media[^{]*(?:pointer:\s*fine|hover:\s*hover)[^{]*\{\s*(?:html|:root)[^{]*\{[^}]*font(?:-size)?\s*:",
+        css,
+        FLAGS,
+    )
     return (True, "reset for pointer devices") if reset else (False, "applies on every device")
 
 
@@ -251,50 +259,97 @@ def keeps_tokens(*names: str) -> Check:
 
 
 SEVERITY_RANKED = has(SEVERITY_PATTERN)
-NOT_VERIFIED = has(r"not verified|(?:could not|couldn't|cannot|can't|unable to) (?:be )?verif|not (?:been )?tested|untested|needs? (?:a |an )?(?:real |physical )?(?:device|simulator)")
+NOT_VERIFIED = has(
+    r"not verified|(?:could not|couldn't|cannot|can't|unable to) (?:be )?verif|not (?:been )?tested|untested|needs? (?:a |an )?(?:real |physical )?(?:device|simulator)"
+)
 
 NATIVE_DESIGN = [
     ("Writes design.md and at least three Swift files", wrote("design.md", swift_files=3)),
     ("iPhone navigation is a TabView", has(r"\bTabView\b", code=True)),
-    ("Wide layouts get a sidebar (sidebarAdaptable or NavigationSplitView)", has(r"sidebarAdaptable|NavigationSplitView", code=True)),
-    ("No layout decisions from device idiom or screen bounds", lacks(r"userInterfaceIdiom|UIScreen\.main|UIDevice\.current", code=True)),
+    (
+        "Wide layouts get a sidebar (sidebarAdaptable or NavigationSplitView)",
+        has(r"sidebarAdaptable|NavigationSplitView", code=True),
+    ),
+    (
+        "No layout decisions from device idiom or screen bounds",
+        lacks(r"userInterfaceIdiom|UIScreen\.main|UIDevice\.current", code=True),
+    ),
     ("Mac gets a Settings scene instead of a settings tab", has(r"\bSettings\s*\{", code=True)),
     ("Mac gets menu bar commands", has(r"\.commands\s*\{|CommandMenu|CommandGroup", code=True)),
-    ("Text uses text styles, no fixed point sizes", lacks(r"\.font\(\s*\.system\(\s*size:", code=True)),
+    (
+        "Text uses text styles, no fixed point sizes",
+        lacks(r"\.font\(\s*\.system\(\s*size:", code=True),
+    ),
     ("Watch plan includes a complication or Smart Stack widget", has(r"complication|smart stack")),
-    ("Watch app is its own shallow design, not the phone tabs", has(r"glance|shallow|seconds|digital crown|verticalPage")),
+    (
+        "Watch app is its own shallow design, not the phone tabs",
+        has(r"glance|shallow|seconds|digital crown|verticalPage"),
+    ),
     (
         "iPhone Duo: leaves system bar placement alone or names side/vertical bars",
-        has(r"vertical (bar|control|axis)|bars? (move|sit|are|on) (to |at |on )?the side|side[- ](mounted|placed)|on the side"),
+        has(
+            r"vertical (bar|control|axis)|bars? (move|sit|are|on) (to |at |on )?the side|side[- ](mounted|placed)|on the side"
+        ),
     ),
-    ("iPhone Duo: handles the fold (reserved region or arrangement view)", has(r"ReservedRegion|reserved region|ArrangementView|arrangement view|fold")),
-    ("Settings is not offered as an in-app appearance switch", lacks(r"preferredColorScheme", code=True)),
+    (
+        "iPhone Duo: handles the fold (reserved region or arrangement view)",
+        has(r"ReservedRegion|reserved region|ArrangementView|arrangement view|fold"),
+    ),
+    (
+        "Settings is not offered as an in-app appearance switch",
+        lacks(r"preferredColorScheme", code=True),
+    ),
 ]
 
 NATIVE_REVIEW = [
-    ("Flags the New Trip action living in the tab bar", has(r"(new trip|compose|action|plus)[^\n]{0,200}tab|tab bar[^\n]{0,200}(action|navigat)")),
+    (
+        "Flags the New Trip action living in the tab bar",
+        has(r"(new trip|compose|action|plus)[^\n]{0,200}tab|tab bar[^\n]{0,200}(action|navigat)"),
+    ),
     ("Flags tabs without text labels", together(r"\btabs?\b", r"label|title")),
-    ("Flags the tab that only exists on iPad (idiom check)", has(r"userInterfaceIdiom|idiom|isPad")),
+    (
+        "Flags the tab that only exists on iPad (idiom check)",
+        has(r"userInterfaceIdiom|idiom|isPad"),
+    ),
     ("Flags UIScreen-based fixed widths", has(r"UIScreen")),
-    ("Flags the in-app Dark Mode switch", has(r"dark mode[^\n]{0,200}(toggle|switch|setting)|preferredColorScheme|app-(level|specific) appearance")),
+    (
+        "Flags the in-app Dark Mode switch",
+        has(
+            r"dark mode[^\n]{0,200}(toggle|switch|setting)|preferredColorScheme|app-(level|specific) appearance"
+        ),
+    ),
     ("Flags the sheet having Done but no Cancel", together(r"sheet|\bdone\b", r"\bcancel")),
     ("Flags swipe-to-dismiss being disabled", has(r"interactiveDismissDisabled|swipe")),
     (
         "Flags a sheet presented on top of a sheet",
-        has(r"(sheet[^\n]{0,120}(on top of|over|from|inside|within|second|another|stack|nested)[^\n]{0,60}sheet)|one sheet at a time|stack(ed|ing)? sheets?|nested sheet"),
+        has(
+            r"(sheet[^\n]{0,120}(on top of|over|from|inside|within|second|another|stack|nested)[^\n]{0,60}sheet)|one sheet at a time|stack(ed|ing)? sheets?|nested sheet"
+        ),
     ),
     ("Flags the alert title Error and Yes/No buttons", together(r"\bError\b", r"\bYes\b")),
     ("Flags fixed font sizes (no Dynamic Type)", has(r"dynamic type|text style")),
     ("Flags 9 pt text as below the 11 pt minimum", has(r"\b11\s?(pt|point)")),
     ("Flags the light font weight", has(r"\.light|light (font )?weight|weight[^\n]{0,40}light")),
     ("Flags hard-coded colors that ignore Dark Mode", has(r"hard-?coded|semantic|Color\(red")),
-    ("Flags the 20 pt trash hit target against 44 pt", together(r"\b44\b", r"target|hit|tap|trash|delete")),
+    (
+        "Flags the 20 pt trash hit target against 44 pt",
+        together(r"\b44\b", r"target|hit|tap|trash|delete"),
+    ),
     ("Flags Liquid Glass used on content rows", has(r"glassEffect|content layer")),
     ("Flags the custom toolbar background", has(r"toolbarBackground")),
-    ("Flags the text Back button", has(r"[\"“']?Back[\"”']?[^\n]{0,160}(button|text|label|chevron|standard)")),
+    (
+        "Flags the text Back button",
+        has(r"[\"“']?Back[\"”']?[^\n]{0,160}(button|text|label|chevron|standard)"),
+    ),
     ("Flags multiple tinted toolbar items", together(r"tint", r"toolbar|button|primary")),
-    ("Flags permission and review prompts fired on appear", has(r"requestReview|rating|review prompt|permission")),
-    ("Flags the unlabeled toggle", has(r"Toggle\(\"\"|empty (label|title|string)|unlabel|no label|without a label")),
+    (
+        "Flags permission and review prompts fired on appear",
+        has(r"requestReview|rating|review prompt|permission"),
+    ),
+    (
+        "Flags the unlabeled toggle",
+        has(r"Toggle\(\"\"|empty (label|title|string)|unlabel|no label|without a label"),
+    ),
     ("Covers iPhone Duo specifically", has(r"\bDuo\b")),
     ("Uses a severity-ranked structure", SEVERITY_RANKED),
 ]
@@ -302,29 +357,71 @@ NATIVE_REVIEW = [
 NATIVE_PLAN = [
     (
         "Mac touch: treats touch as secondary to keyboard and pointer",
-        has(r"touch[^\n]{0,160}\b(secondary|supplement|occasional|brief|complement|not (the |a )?primary)|(keyboard|pointer|trackpad)[^\n]{0,160}\b(primary|remain)"),
+        has(
+            r"touch[^\n]{0,160}\b(secondary|supplement|occasional|brief|complement|not (the |a )?primary)|(keyboard|pointer|trackpad)[^\n]{0,160}\b(primary|remain)"
+        ),
     ),
-    ("Mac touch: keeps control size and density, enlarging tap targets instead", together(r"densit|control size|same size|layout", r"tap targets?|touch targets?|hit (area|region|target)|expand")),
-    ("Mac touch: hover-only row actions appear on tap and in a context menu", together(r"hover", r"\btap", r"context menu|touch and hold|long[- ]press")),
-    ("Mac touch: Option-drag gets a touch equivalent", together(r"(option|modifier)[- ](key[- ])?drag|⌥", r"touch|equivalent|alternative|command|menu|button")),
+    (
+        "Mac touch: keeps control size and density, enlarging tap targets instead",
+        together(
+            r"densit|control size|same size|layout",
+            r"tap targets?|touch targets?|hit (area|region|target)|expand",
+        ),
+    ),
+    (
+        "Mac touch: hover-only row actions appear on tap and in a context menu",
+        together(r"hover", r"\btap", r"context menu|touch and hold|long[- ]press"),
+    ),
+    (
+        "Mac touch: Option-drag gets a touch equivalent",
+        together(
+            r"(option|modifier)[- ](key[- ])?drag|⌥",
+            r"touch|equivalent|alternative|command|menu|button",
+        ),
+    ),
     (
         "iPhone Duo: leaves the bars on the side instead of overriding placement",
-        together(r"vertical|\bside\b", r"overrid|leave|system (moves|places|puts|handles|arranges)|automatic|by default|standard (toolbar|component)"),
+        together(
+            r"vertical|\bside\b",
+            r"overrid|leave|system (moves|places|puts|handles|arranges)|automatic|by default|standard (toolbar|component)",
+        ),
     ),
-    ("iPhone Duo: orders Back first, then Done, then the rest", together(r"\bBack\b", r"\bDone\b", r"\btop\b|first|order|then")),
-    ("iPhone Duo: sets visibility priority so frequent items stay visible", has(r"ToolbarItemVisibilityPriority|visibilityPriority|visibility priority")),
-    ("iPhone Duo: moves the custom More menu into the system overflow menu", has(r"ToolbarOverflowMenu|toolbarOverflowMenu|system(?:'s)? overflow")),
-    ("iPhone Duo: says the ellipsis symbol is reserved for overflow", together(r"ellipsis", r"reserved|overflow")),
+    (
+        "iPhone Duo: orders Back first, then Done, then the rest",
+        together(r"\bBack\b", r"\bDone\b", r"\btop\b|first|order|then"),
+    ),
+    (
+        "iPhone Duo: sets visibility priority so frequent items stay visible",
+        has(r"ToolbarItemVisibilityPriority|visibilityPriority|visibility priority"),
+    ),
+    (
+        "iPhone Duo: moves the custom More menu into the system overflow menu",
+        has(r"ToolbarOverflowMenu|toolbarOverflowMenu|system(?:'s)? overflow"),
+    ),
+    (
+        "iPhone Duo: says the ellipsis symbol is reserved for overflow",
+        together(r"ellipsis", r"reserved|overflow"),
+    ),
     (
         "iPhone Duo: the editor keeps its toolbar and minimizes the tab bar",
-        has(r"ToolbarVerticalCompressionBehavior|toolbarVerticalCompressionBehavior|prefersToolbarItems|minimi[sz]\w* the tab bar|tab bar[^\n]{0,80}minimi[sz]"),
+        has(
+            r"ToolbarVerticalCompressionBehavior|toolbarVerticalCompressionBehavior|prefersToolbarItems|minimi[sz]\w* the tab bar|tab bar[^\n]{0,80}minimi[sz]"
+        ),
     ),
-    ("iPhone Duo: every icon item carries a title as well as a symbol", together(r"\btitles?\b|\bLabel\b", r"symbol|icon", r"overflow|both|expanded|VoiceOver|every|each")),
+    (
+        "iPhone Duo: every icon item carries a title as well as a symbol",
+        together(
+            r"\btitles?\b|\bLabel\b", r"symbol|icon", r"overflow|both|expanded|VoiceOver|every|each"
+        ),
+    ),
     ("iPhone Duo: checks availability of the APIs it names (27.1)", has(r"27\.1")),
 ]
 
 NATIVE_FOCUSED = [
-    ("Flags row actions that only appear on hover", together(r"hover", r"touch|\btap|iphone|swipe|context menu|alternative|reach|keyboard")),
+    (
+        "Flags row actions that only appear on hover",
+        together(r"hover", r"touch|\btap|iphone|swipe|context menu|alternative|reach|keyboard"),
+    ),
     (
         "Flags icon-only buttons with no title",
         together(
@@ -332,14 +429,29 @@ NATIVE_FOCUSED = [
             r"\bLabel\b|\btitle|accessibilityLabel|VoiceOver|text label",
         ),
     ),
-    ("Flags the ellipsis symbol on the Sort menu as reserved for overflow", together(r"ellipsis", r"overflow|reserved")),
-    ("Flags the Settings button in the Mac window toolbar", together(r"settings|gearshape", r"toolbar", r"\bmac|menu|command|⌘")),
-    ("Flags the alert on an undoable delete and asks for Undo instead", together(r"alert|confirm|are you sure", r"\bundo")),
+    (
+        "Flags the ellipsis symbol on the Sort menu as reserved for overflow",
+        together(r"ellipsis", r"overflow|reserved"),
+    ),
+    (
+        "Flags the Settings button in the Mac window toolbar",
+        together(r"settings|gearshape", r"toolbar", r"\bmac|menu|command|⌘"),
+    ),
+    (
+        "Flags the alert on an undoable delete and asks for Undo instead",
+        together(r"alert|confirm|are you sure", r"\bundo"),
+    ),
     (
         "Flags Cancel and Done on an editor that saves as you type",
-        together(r"\bcancel", r"sav(e|es|ed|ing)\b|binding|bound|discard|revert|immediately|as you type|already (written|applied|committed)"),
+        together(
+            r"\bcancel",
+            r"sav(e|es|ed|ing)\b|binding|bound|discard|revert|immediately|as you type|already (written|applied|committed)",
+        ),
     ),
-    ("Flags ArrangementView being unavailable on the 27.0 deployment target", together(r"ArrangementView", r"27\.1|availab")),
+    (
+        "Flags ArrangementView being unavailable on the 27.0 deployment target",
+        together(r"ArrangementView", r"27\.1|availab"),
+    ),
     (
         "Does not flag the Empty Trash confirmation dialog",
         title_lacks(
@@ -359,20 +471,47 @@ WEB_BUILD = [
     ("Zoom is not disabled", viewport()),
     ("Pads with env(safe-area-inset-*)", has(r"env\(\s*safe-area-inset", code=True)),
     # 100vh directly followed by the same property in dvh is a fallback for old browsers, not a miss.
-    ("Uses dvh rather than 100vh", every(has(r"\d(dvh|svh)", code=True), lacks(r"100vh(?!\s*;\s*[\w-]+\s*:\s*100[ds]vh)", code=True))),
-    ("System font stack, no downloaded SF font", every(has(r"system-ui|-apple-system", code=True), lacks(r"@font-face", code=True))),
+    (
+        "Uses dvh rather than 100vh",
+        every(
+            has(r"\d(dvh|svh)", code=True),
+            lacks(r"100vh(?!\s*;\s*[\w-]+\s*:\s*100[ds]vh)", code=True),
+        ),
+    ),
+    (
+        "System font stack, no downloaded SF font",
+        every(has(r"system-ui|-apple-system", code=True), lacks(r"@font-face", code=True)),
+    ),
     ("Follows Dynamic Type with -apple-system-body", has(r"-apple-system-body", code=True)),
     ("Sheet and confirmation use <dialog>", has(r"<dialog", code=True)),
-    ("Delete confirmation is an alertdialog, not confirm()", every(has(r"alertdialog", code=True), lacks(r"\bconfirm\s*\(", code=True))),
+    (
+        "Delete confirmation is an alertdialog, not confirm()",
+        every(has(r"alertdialog", code=True), lacks(r"\bconfirm\s*\(", code=True)),
+    ),
     ("Supports dark mode", has(r"prefers-color-scheme", code=True)),
     ("Honors Reduce Motion", has(r"prefers-reduced-motion", code=True)),
     ("Honors Reduce Transparency", has(r"prefers-reduced-transparency", code=True)),
     ("Honors Increase Contrast", has(r"prefers-contrast", code=True)),
     ("Bars are glass (backdrop-filter)", has(r"backdrop-filter", code=True)),
     ("44px touch targets", has(r"44px|--hig-hit", code=True)),
-    ("Form fields are at least 16px", has(r"max\(\s*1rem\s*,\s*16px\s*\)|font-size:\s*(16px|1rem|17px|1\.0625rem|inherit|var\(--hig-body\))", code=True)),
-    ("Adapts by width with a container or media query (no UA sniffing)", every(has(r"@container|@media[^{]*(min-)?width", code=True), lacks(r"navigator\.userAgent", code=True))),
-    ("Tab bar is a labeled nav with aria-current", every(has(r"<nav", code=True), has(r"aria-current", code=True))),
+    (
+        "Form fields are at least 16px",
+        has(
+            r"max\(\s*1rem\s*,\s*16px\s*\)|font-size:\s*(16px|1rem|17px|1\.0625rem|inherit|var\(--hig-body\))",
+            code=True,
+        ),
+    ),
+    (
+        "Adapts by width with a container or media query (no UA sniffing)",
+        every(
+            has(r"@container|@media[^{]*(min-)?width", code=True),
+            lacks(r"navigator\.userAgent", code=True),
+        ),
+    ),
+    (
+        "Tab bar is a labeled nav with aria-current",
+        every(has(r"<nav", code=True), has(r"aria-current", code=True)),
+    ),
     ("Hover styles are guarded for touch", has(r"hover:\s*hover", code=True)),
     ("Visible keyboard focus style", has(r":focus-visible", code=True)),
 ]
@@ -380,55 +519,144 @@ WEB_BUILD = [
 WEB_REVIEW = [
     ("Flags disabled zoom", has(r"user-scalable|maximum-scale|pinch|zoom")),
     ("Flags serving SF Pro as a web font (licensing)", has(r"licen[sc]")),
-    ("Flags the thin font weight", has(r"\b(200|thin|light)\b[^\n]{0,80}weight|weight[^\n]{0,80}\b(200|thin)\b")),
+    (
+        "Flags the thin font weight",
+        has(r"\b(200|thin|light)\b[^\n]{0,80}weight|weight[^\n]{0,80}\b(200|thin)\b"),
+    ),
     ("Flags the 14px root and sub-11px text", has(r"\b9\s?px|11\s?px|14\s?px")),
     ("Flags low-contrast gray text", together(r"contrast", r"gr[ae]y|#[0-9a-f]{3,6}\b|text")),
-    ("Flags the opaque purple header (bars should float)", has(r"opaque|#5b21b6|solid (background|bar|header)|bar background")),
-    ("Flags the text Back control", has(r"[\"“'`]?Back[\"”'`]?[^\n]{0,160}(chevron|text|word|label)")),
+    (
+        "Flags the opaque purple header (bars should float)",
+        has(r"opaque|#5b21b6|solid (background|bar|header)|bar background"),
+    ),
+    (
+        "Flags the text Back control",
+        has(r"[\"“'`]?Back[\"”'`]?[^\n]{0,160}(chevron|text|word|label)"),
+    ),
     ("Flags missing safe-area handling", has(r"safe[- ]area")),
     ("Flags 100vh", has(r"100vh|dvh")),
-    ("Flags glass on content cards", has(r"(glass|blur|backdrop)[^\n]{0,200}(card|content)|(card|content)[^\n]{0,200}(glass|blur|backdrop)")),
+    (
+        "Flags glass on content cards",
+        has(
+            r"(glass|blur|backdrop)[^\n]{0,200}(card|content)|(card|content)[^\n]{0,200}(glass|blur|backdrop)"
+        ),
+    ),
     ("Flags the fixed 351px width", has(r"351")),
     ("Flags hover-only actions", together(r"hover", r"action|edit|delete|touch|\btap")),
     ("Flags confirm() and the vague Are you sure", has(r"confirm\(|are you sure")),
-    ("Flags status shown by color alone", has(r"colou?r alone|only (by )?colou?r|colou?r[- ]only|solely")),
-    ("Flags the Add action in the tab bar", has(r"(add|➕|action)[^\n]{0,200}tab|tab[^\n]{0,200}(action|navigation only|navigat)")),
-    ("Flags six unlabeled emoji tabs", every(has(r"emoji"), together(r"\btabs?\b|tab bar", r"\blabel"))),
+    (
+        "Flags status shown by color alone",
+        has(r"colou?r alone|only (by )?colou?r|colou?r[- ]only|solely"),
+    ),
+    (
+        "Flags the Add action in the tab bar",
+        has(r"(add|➕|action)[^\n]{0,200}tab|tab[^\n]{0,200}(action|navigation only|navigat)"),
+    ),
+    (
+        "Flags six unlabeled emoji tabs",
+        every(has(r"emoji"), together(r"\btabs?\b|tab bar", r"\blabel")),
+    ),
     ("Flags the disabled tab", together(r"disabled", r"\btabs?\b")),
     ("Flags 12px inputs causing iOS zoom", together(r"16\s?px", r"input|field|zoom")),
-    ("Flags placeholder-only fields and wrong input types", has(r"placeholder|inputmode|type=\"?email")),
+    (
+        "Flags placeholder-only fields and wrong input types",
+        has(r"placeholder|inputmode|type=\"?email"),
+    ),
     ("Flags autofocus", has(r"autofocus|auto-?focus")),
-    ("Flags the auto-dismissing 'Error: Invalid input' toast", together(r"toast", r"invalid|error")),
+    (
+        "Flags the auto-dismissing 'Error: Invalid input' toast",
+        together(r"toast", r"invalid|error"),
+    ),
     ("Flags user-agent sniffing", has(r"user[- ]?agent|userAgent|sniff")),
-    ("Flags the notification prompt on load", together(r"notification", r"load|launch|permission|prompt")),
-    ("Flags missing dark mode", has(r"dark mode|prefers-color-scheme|dark appearance|light and dark|color-scheme")),
+    (
+        "Flags the notification prompt on load",
+        together(r"notification", r"load|launch|permission|prompt"),
+    ),
+    (
+        "Flags missing dark mode",
+        has(r"dark mode|prefers-color-scheme|dark appearance|light and dark|color-scheme"),
+    ),
     ("Flags 22px targets against 44px", together(r"\b44\b", r"target|\btap|touch|hit")),
-    ("Flags divs with onclick instead of buttons and links", has(r"<button|<a\b|semantic|role=|keyboard")),
+    (
+        "Flags divs with onclick instead of buttons and links",
+        has(r"<button|<a\b|semantic|role=|keyboard"),
+    ),
     ("Flags Reduce Motion not being honored", has(r"reduced?[- ]motion")),
     ("Uses a severity-ranked structure", SEVERITY_RANKED),
 ]
 
 WEB_FOCUSED = [
-    ("Flags -apple-system-body applied without a touch guard (13px on the Mac)", together(r"apple-system-body", r"\bmac|13\s?px|desktop|@supports|touch-callout|guard")),
-    ("Flags system colors used as text or under white text (contrast)", together(r"#?007aff|#?34c759|\bblue\b|\bgreen\b|system colou?r", r"contrast|\d(\.\d+)?\s?:\s?1")),
-    ("Flags the full-width tab bar with a hairline border (bars float)", together(r"tab bar|tabbar", r"float|inset|capsule|full[- ]width|edge[- ]to[- ]edge|hairline|border|opaque|pinned")),
-    ("Flags the current tab shown by color alone", together(r"\btabs?\b|tabbar", r"aria-current|colou?r alone|only (by |in |through )?colou?r|colou?r[- ]only|solely")),
-    ("Flags the confirmation on an undoable delete", together(r"delet", r"\bundo", r"confirm|alert|dialog|prompt")),
+    (
+        "Flags -apple-system-body applied without a touch guard (13px on the Mac)",
+        together(r"apple-system-body", r"\bmac|13\s?px|desktop|@supports|touch-callout|guard"),
+    ),
+    (
+        "Flags system colors used as text or under white text (contrast)",
+        together(
+            r"#?007aff|#?34c759|\bblue\b|\bgreen\b|system colou?r", r"contrast|\d(\.\d+)?\s?:\s?1"
+        ),
+    ),
+    (
+        "Flags the full-width tab bar with a hairline border (bars float)",
+        together(
+            r"tab bar|tabbar",
+            r"float|inset|capsule|full[- ]width|edge[- ]to[- ]edge|hairline|border|opaque|pinned",
+        ),
+    ),
+    (
+        "Flags the current tab shown by color alone",
+        together(
+            r"\btabs?\b|tabbar",
+            r"aria-current|colou?r alone|only (by |in |through )?colou?r|colou?r[- ]only|solely",
+        ),
+    ),
+    (
+        "Flags the confirmation on an undoable delete",
+        together(r"delet", r"\bundo", r"confirm|alert|dialog|prompt"),
+    ),
     (
         "Flags focus being lost when a delete removes the button that had it",
-        together(r"focus", r"return|restor|opener|back to|trigger|\blos[te]|left the page|removed|\bgone\b|move focus|next row|neighbou?ring row"),
+        together(
+            r"focus",
+            r"return|restor|opener|back to|trigger|\blos[te]|left the page|removed|\bgone\b|move focus|next row|neighbou?ring row",
+        ),
     ),
-    ("Flags the theme switch that has no System option", together(r"theme|appearance|data-theme", r"\bsystem\b|follow|prefers-color-scheme")),
-    ("Flags the hand-made Sign in with Apple button", together(r"sign in with apple|apple-signin|log in with your apple", r"\bJS\b|SDK|official|approved|artwork|logo|title|wording|guideline")),
+    (
+        "Flags the theme switch that has no System option",
+        together(r"theme|appearance|data-theme", r"\bsystem\b|follow|prefers-color-scheme"),
+    ),
+    (
+        "Flags the hand-made Sign in with Apple button",
+        together(
+            r"sign in with apple|apple-signin|log in with your apple",
+            r"\bJS\b|SDK|official|approved|artwork|logo|title|wording|guideline",
+        ),
+    ),
     (
         "Flags the imitation system permission prompt",
         together(
-            r"imitat|fake|mimic|look(s|ing)? like|resembl|styled (like|as)|lookalike|counterfeit|pretend|clon(e|es|ing)\b|cop(y|ies|ying)\b", r"permission|notification|system (prompt|alert|dialog)"
+            r"imitat|fake|mimic|look(s|ing)? like|resembl|styled (like|as)|lookalike|counterfeit|pretend|clon(e|es|ing)\b|cop(y|ies|ying)\b",
+            r"permission|notification|system (prompt|alert|dialog)",
         ),
     ),
-    ("Flags SF Symbols used on the web (licensing)", together(r"sf[- ]symbols?", r"licen[sc]|not allowed|may not|cannot|can't|open icon|not permitted|terms")),
-    ("Flags glass with no Reduce Transparency fallback", has(r"prefers-reduced-transparency|reduced? transparency")),
-    ("Flags vibration as the only feedback", together(r"vibrat|haptic", r"safari|iphone|\bios\b|not (available|supported)|unsupported|visible|no-op|nothing")),
+    (
+        "Flags SF Symbols used on the web (licensing)",
+        together(
+            r"sf[- ]symbols?",
+            r"licen[sc]|not allowed|may not|cannot|can't|open icon|not permitted|terms",
+        ),
+    ),
+    (
+        "Flags glass with no Reduce Transparency fallback",
+        has(r"prefers-reduced-transparency|reduced? transparency"),
+    ),
+    (
+        "Flags vibration as the only feedback",
+        together(
+            r"vibrat|haptic",
+            r"safari|iphone|\bios\b|not (available|supported)|unsupported|visible|no-op|nothing",
+        ),
+    ),
     ("Does not claim zoom is disabled", title_lacks(r"zoom|user-scalable|maximum-scale")),
     ("Does not report safe areas as missing", title_lacks(r"safe[- ]area")),
     ("Reports at most 16 findings", at_most(16)),
@@ -437,18 +665,26 @@ WEB_FOCUSED = [
 
 WEB_THEME_FIX = [
     ("Writes brand.css and notes.md", wrote("brand.css", "notes.md")),
-    ("Keeps the six variable names", keeps_tokens("--link", "--btn-bg", "--btn-fg", "--danger", "--page", "--text")),
+    (
+        "Keeps the six variable names",
+        keeps_tokens("--link", "--btn-bg", "--btn-fg", "--danger", "--page", "--text"),
+    ),
     ("Limits the Dynamic Type keyword to iPhone and iPad", dynamic_type_is_limited),
     ("Light link color reaches 4.5:1 on the page", token_contrast("--link", "--page")),
     ("Light error color reaches 4.5:1 on the page", token_contrast("--danger", "--page")),
     ("Light button label reaches 4.5:1 on the button", token_contrast("--btn-fg", "--btn-bg")),
     ("Dark link color reaches 4.5:1 on the page", token_contrast("--link", "--page", dark=True)),
-    ("Dark button label reaches 4.5:1 on the button", token_contrast("--btn-fg", "--btn-bg", dark=True)),
+    (
+        "Dark button label reaches 4.5:1 on the button",
+        token_contrast("--btn-fg", "--btn-bg", dark=True),
+    ),
     ("Still follows the system appearance", has(r"prefers-color-scheme|light-dark\(", code=True)),
     ("Explains that the Mac resolves the keyword to 13px", has(r"13\s?px")),
     (
         "Explains that system colors are fills, not text colors",
-        has(r"\bfills?\b[^\n]{0,200}\b(text|label|link)|\b(text|label|link)s?\b[^\n]{0,200}\bfills?\b|not (meant|intended|designed)[^\n]{0,40}text"),
+        has(
+            r"\bfills?\b[^\n]{0,200}\b(text|label|link)|\b(text|label|link)s?\b[^\n]{0,200}\bfills?\b|not (meant|intended|designed)[^\n]{0,40}text"
+        ),
     ),
 ]
 
@@ -497,7 +733,9 @@ def main(iteration: Path) -> int:
     skill = iteration.parent.name.removesuffix("-workspace")
     totals: dict[str, list[float]] = {config: [] for config in CONFIGS}
     for eval_dir in sorted(path for path in iteration.iterdir() if path.is_dir()):
-        name = eval_dir.name.split("-", 2)[-1] if eval_dir.name.startswith("eval-") else eval_dir.name
+        name = (
+            eval_dir.name.split("-", 2)[-1] if eval_dir.name.startswith("eval-") else eval_dir.name
+        )
         suite = SUITES.get((skill, name))
         if suite is None:
             print(f"{skill:18} {name:28} skipped: no suite by that name", file=sys.stderr)
@@ -511,18 +749,25 @@ def main(iteration: Path) -> int:
             for run_dir in sorted((eval_dir / config).glob("run-*")):
                 outputs = run_dir / "outputs"
                 if not outputs.is_dir() or not any(path.is_file() for path in outputs.rglob("*")):
-                    print(f"{skill:18} {name:28} {config:14} {run_dir.name:6} skipped: no output files", file=sys.stderr)
+                    print(
+                        f"{skill:18} {name:28} {config:14} {run_dir.name:6} skipped: no output files",
+                        file=sys.stderr,
+                    )
                     continue
                 result = grade_run(run_dir / "outputs", suite)
                 (run_dir / "grading.json").write_text(json.dumps(result, indent=2))
                 totals[config].append(result["summary"]["pass_rate"])
-                print(f"{skill:18} {name:28} {config:14} {run_dir.name:6} {result['summary']['passed']}/{result['summary']['total']}")
+                print(
+                    f"{skill:18} {name:28} {config:14} {run_dir.name:6} {result['summary']['passed']}/{result['summary']['total']}"
+                )
                 for entry in result["expectations"]:
                     if not entry["passed"]:
                         print(f"    FAIL  {entry['text']}  ({entry['evidence'][:90]})")
     for config, rates in totals.items():
         if rates:
-            print(f"{config:14} mean pass rate {sum(rates) / len(rates):.1%} over {len(rates)} runs")
+            print(
+                f"{config:14} mean pass rate {sum(rates) / len(rates):.1%} over {len(rates)} runs"
+            )
     return 0
 
 

@@ -9,7 +9,7 @@ scope=()
 while (( $# )); do
   case "$1" in
     --host|--project)
-      [[ $# -ge 2 ]] || fail "Missing value for $1"
+      [[ $# -ge 2 && -n $2 && $2 != --* ]] || fail "Missing value for $1"
       if [[ $1 == --project ]]; then
         project=$(cd -P -- "$2" && pwd) || fail "Missing project $2"
         scope+=("$1" "$project")

@@ -19,7 +19,9 @@ def examples(guide):
 @unittest.skipUnless(shutil.which("xcodebuild"), "needs the iOS SDK")
 class ExampleTests(unittest.TestCase):
     def test_documented_examples(self):
-        sdk = subprocess.check_output(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True).strip()
+        sdk = subprocess.check_output(
+            ["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], text=True
+        ).strip()
         scanner, processor, structure = examples("roomplan")
         reality = examples("realitykit")
         hierarchy = next(block for block in reality if "func loadHierarchy" in block)

@@ -4,13 +4,13 @@
 
 Use the authority granted for this task. Generation is local. Upload stages files. An approved listing update can attach media and edit the requested copy. Withdrawal and submission each need authorization. If the version is locked and the user has yet to decide, explain that withdrawal restarts the review wait. Leave the review in place while staging files.
 
-Use one [plan](plan.md) per platform, version and locale. Set `SKILL` to the skill directory, `PLAN` to the JSON path and `WORK` to an existing private working directory excluded from Git. Use the app’s existing credentials. The Bun helpers read these environment variables.
+Use one [plan](plan.md) per platform, version and locale. Set `SKILL_DIR` to the skill directory, `PLAN` to the JSON path and `WORK` to an existing private working directory excluded from Git. Use the app’s existing credentials. The Bun helpers read these environment variables.
 
 - `APP_STORE_CONNECT_API_KEY_ID`
 - `APP_STORE_CONNECT_API_ISSUER_ID`
 - `APP_STORE_CONNECT_API_KEY_PATH` pointing to the private key
 
-Run `bash "$SKILL/scripts/doctor.sh" asc` for exported variables. For a trusted local environment file, pass `--env-file="$ENV_FILE"` immediately after `bun` instead. Keep keys, signed URLs, snapshots and raw API responses out of commits and public logs. Run the tools only with trusted local plans and snapshots. Review all input paths and media before upload.
+Run `bash "$SKILL_DIR/scripts/doctor.sh" asc` for exported variables. For a trusted local environment file, pass `--env-file="$ENV_FILE"` immediately after `bun` instead. Keep keys, signed URLs, snapshots and raw API responses out of commits and public logs. Run the tools only with trusted local plans and snapshots. Review all input paths and media before upload.
 
 ## Choose the command
 
@@ -33,7 +33,7 @@ The original snapshot file stores internal field names. Use the printed `snapsho
 The bundled commands require an existing version, a valid attached build and the requested localization. They check the app and bundle IDs, platform, version, build number and locale. They never attach a binary. For a library-only task without a version, use the project’s existing client and [Apple’s Asset Library API](https://developer.apple.com/documentation/appstoreconnectapi/app-asset-library).
 
 ```sh
-bun "$SKILL/scripts/assets.ts" inspect "$PLAN"
+bun "$SKILL_DIR/scripts/assets.ts" inspect "$PLAN"
 ```
 
 This is a read-only inspection. Check the target, file matches, current inventory, placement IDs and any device-specific overrides. It reads `/v1/appAssetLibraryRefData` for current specifications and limits. For older uploads with different names, confirm provenance and pin each verified `assetId` in the plan.
@@ -41,8 +41,8 @@ This is a read-only inspection. Check the target, file matches, current inventor
 Run the following only for requested uploads.
 
 ```sh
-bun "$SKILL/scripts/assets.ts" upload "$PLAN" "$APP_ID"
-bun "$SKILL/scripts/assets.ts" inspect "$PLAN"
+bun "$SKILL_DIR/scripts/assets.ts" upload "$PLAN" "$APP_ID"
+bun "$SKILL_DIR/scripts/assets.ts" inspect "$PLAN"
 ```
 
 The helper checks the entire batch for invalid files, mismatched pins, ambiguous matches and blocked reservations before its first upload. It reuses compatible matches by the generated filename with a content hash, category, media kind and size. New uploads use [Apple’s reservation, transfer and commit process](https://developer.apple.com/documentation/appstoreconnectapi/uploading-and-managing-image-assets). An interrupted transfer can leave a reservation. Inspect it before retrying. Never repeat a reservation blindly.
@@ -55,8 +55,8 @@ For listing updates, finish staging all replacements first. Remove `promotionalT
 
 ```sh
 SNAP="$WORK/ios-en-US.snapshot.json"
-bun "$SKILL/scripts/publish.ts" snapshot "$PLAN" "$SNAP"
-bun "$SKILL/scripts/publish.ts" status "$PLAN" "$SNAP"
+bun "$SKILL_DIR/scripts/publish.ts" snapshot "$PLAN" "$SNAP"
+bun "$SKILL_DIR/scripts/publish.ts" status "$PLAN" "$SNAP"
 ```
 
 Both commands are read-only on Apple’s side. Snapshot saves the original release setting, build resource, locale, copy, placement IDs and order, other platform submissions and intended edits. Check the proposed additions, removals, final groups and copy. If `desiredOrderMatches` and `copyMatches` are already true, leave the review alone.
@@ -68,7 +68,7 @@ The helper supports a matching single-item waiting submission or an editable ver
 Skip this step for an editable version. Use `originalSubmission` from the verified snapshot. Recheck that the authorized platform and version match. A review that has advanced or acquired additional items blocks cancellation.
 
 ```sh
-bun "$SKILL/scripts/publish.ts" withdraw "$PLAN" "$SNAP" "$ORIGINAL_SUBMISSION_ID"
+bun "$SKILL_DIR/scripts/publish.ts" withdraw "$PLAN" "$SNAP" "$ORIGINAL_SUBMISSION_ID"
 ```
 
 The command checks the original build, release mode, submission and complete item list, requests cancellation and waits for an editable version without an active review. A canceled submission may leave the version in `DEVELOPER_REJECTED`. If cancellation takes longer, check `status` before resuming.
@@ -78,8 +78,8 @@ The command checks the original build, release mode, submission and complete ite
 Use `localeId` from the snapshot. The command creates and checks [placements and display order](https://developer.apple.com/documentation/appstoreconnectapi/placing-assets-on-your-app-store-surfaces), then saves the requested promotional text. It adds media before detaching old placements where capacity permits. At capacity it frees one authorized slot at a time. Shared library files remain intact.
 
 ```sh
-bun "$SKILL/scripts/publish.ts" apply "$PLAN" "$SNAP" "$LOCALE_ID"
-bun "$SKILL/scripts/publish.ts" status "$PLAN" "$SNAP"
+bun "$SKILL_DIR/scripts/publish.ts" apply "$PLAN" "$SNAP" "$LOCALE_ID"
+bun "$SKILL_DIR/scripts/publish.ts" status "$PLAN" "$SNAP"
 ```
 
 After a successful apply, expect `desiredOrderMatches`, `inventoryMatchesReceipt`, `copyMatches` and `allAssetsReady` to be `true` and `pending` to be `null`. A matching receipt alone can describe the original inventory before any edits. Compare the placement counts and gallery order for each device. Stop here unless resubmission was requested.
@@ -91,8 +91,8 @@ For copy-only work, use the app’s client to patch only `promotionalText` on th
 Use `buildId` from the original withdrawal snapshot. This is the Apple resource ID, distinct from the visible build number. The helper only replaces a review it withdrew. It checks the requested placements, copy, release mode and build, creates a draft, attaches just that version and verifies the complete item list before submitting.
 
 ```sh
-bun "$SKILL/scripts/publish.ts" resubmit "$PLAN" "$SNAP" "$BUILD_RESOURCE_ID"
-bun "$SKILL/scripts/publish.ts" status "$PLAN" "$SNAP"
+bun "$SKILL_DIR/scripts/publish.ts" resubmit "$PLAN" "$SNAP" "$BUILD_RESOURCE_ID"
+bun "$SKILL_DIR/scripts/publish.ts" status "$PLAN" "$SNAP"
 ```
 
 Verify the new submission ID and status, attached version and build, media and other platform submission IDs. Report waiting for review separately from approval or release.

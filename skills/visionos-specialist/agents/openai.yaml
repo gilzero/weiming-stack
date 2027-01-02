@@ -1,6 +1,0 @@
-# @file: openai.yaml
-# @desc: Configure skill display and prompt
-interface:
-  display_name: "visionOS Specialist"
-  short_description: "Build and test native Vision Pro apps"
-  default_prompt: "Use $visionos-specialist to check this Vision Pro project for scene and SDK issues."

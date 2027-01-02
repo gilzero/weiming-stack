@@ -13,16 +13,16 @@ For a tour, group the available skills by the decisions below and give a short e
 | --- | --- |
 | SwiftUI, UIKit or AppKit layout, navigation, accessibility or native interaction | [apple-hig-native](../apple-hig-native/SKILL.md) |
 | A website or PWA with Apple-style behavior, HTML and CSS | [apple-hig-web](../apple-hig-web/SKILL.md) |
-| An existing Apple app audited or migrated to native Liquid Glass | [liquid-glass-modernization](../liquid-glass-modernization/SKILL.md) |
+| An existing Apple app audited or migrated to native Liquid Glass | [apple-liquid-glass](../apple-liquid-glass/SKILL.md) |
 | A task that spans hinge positions, display sizes or folded states | [fold-aware-design](../fold-aware-design/SKILL.md) |
 | Camera tracking, placing an object, RoomPlan scans or USDZ previews | [apple-ar](../apple-ar/SKILL.md) |
 | Room interaction, physical occlusion, passthrough rendering or shared spatial objects | [apple-mr](../apple-mr/SKILL.md) |
-| A Vision Pro app's windows, volumes, input, SDK, build or device checks | [visionos-specialist](../visionos-specialist/SKILL.md) |
+| A Vision Pro app's windows, volumes, input, SDK, build or device checks | [apple-visionos](../apple-visionos/SKILL.md) |
 | Screenshots, previews, promotional artwork or listing placements | [apple-product-page-assets](../apple-product-page-assets/SKILL.md) |
 | Apple signing, TestFlight, appship or App Review | [apple-release](../apple-release/SKILL.md) |
 | Android signing, Gradle bundles, Google Play tracks or promotion | [android-release](../android-release/SKILL.md) |
 | WeChat Mini Program pages, WXML, WXSS or native components | [wechat-miniprogram-native](../wechat-miniprogram-native/SKILL.md) |
-| A WeChat mini game, a game.js entry point or a game engine export | [weixin-game](../weixin-game/SKILL.md) |
+| A WeChat mini game, a game.js entry point or a game engine export | [wechat-minigame](../wechat-minigame/SKILL.md) |
 | A synthesis or comparison grounded in source material | [research-brief](../research-brief/SKILL.md) |
 | Changes to a particular document based on new evidence | [evidence-update](../evidence-update/SKILL.md) |
 | Café eligibility, branch verification, atlas updates or city guides | [specialty-coffee-atlas](../specialty-coffee-atlas/SKILL.md) |

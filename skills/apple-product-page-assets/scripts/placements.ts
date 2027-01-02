@@ -1,19 +1,35 @@
 // @file: placements.ts
 // @desc: plan scoped product page placement edits
-import { list, type Link } from "./asc.ts";
-import type { inspect } from "./assets.ts";
+import { fetchAllResources, type AscLink } from "./asc.ts";
+import type { inspectListingPlan } from "./assets.ts";
 
-export type Inspection = Awaited<ReturnType<typeof inspect>>;
-export type Slot = { group: string; type: string; asset: Link };
-export type Placement = Slot & { id: string };
-export type ChangeSet = { initial: Placement[]; desired: Slot[]; limits: Record<string, number> };
-export const bucket = (p: Slot) => p.group + "/" + p.type;
-export const key = (p: Slot) => bucket(p) + "/" + p.asset.type + "/" + p.asset.id;
-export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-export function ensure(ok: unknown, reason: string): asserts ok {
-  if (!ok) throw new Error(reason);
+export type RawPlacementRecord = {
+  id: string;
+  group: unknown;
+  type: unknown;
+  state: unknown;
+  asset: AscLink | AscLink[] | null | undefined;
+};
+export type ListingInspection = Awaited<ReturnType<typeof inspectListingPlan>>;
+export type PlacementSlot = { group: string; type: string; asset: AscLink };
+export type ActivePlacement = PlacementSlot & { id: string };
+export type PlacementChangeSet = {
+  initial: ActivePlacement[];
+  desired: PlacementSlot[];
+  limits: Record<string, number>;
+};
+
+export const placementGroupBucket = (slot: PlacementSlot) => slot.group + "/" + slot.type;
+export const placementAssetKey = (slot: PlacementSlot) =>
+  placementGroupBucket(slot) + "/" + slot.asset.type + "/" + slot.asset.id;
+export const deepEqualJson = (left: unknown, right: unknown) =>
+  JSON.stringify(left) === JSON.stringify(right);
+
+export function assertInvariant(condition: unknown, reason: string): asserts condition {
+  if (!condition) throw new Error(reason);
 }
-const active = [
+
+const ACTIVE_PLACEMENT_STATES = [
   "ACTIVE",
   "PARENT_PREPARE_FOR_SUBMISSION",
   "PARENT_READY_FOR_REVIEW",
@@ -21,140 +37,202 @@ const active = [
   "PARENT_IN_REVIEW",
   "PARENT_APPROVED",
 ];
+const ORDERABLE_PLACEMENT_TYPES = ["APP_PREVIEW", "APP_SCREENSHOT"];
 
-export function parseInventory(inventory: Inspection["inventory"]): Placement[] {
-  const result = inventory.map((p) => {
-    const { asset, id, group, type, state } = p;
-    ensure(
+export function parseActivePlacements(
+  inventory: ListingInspection["inventory"],
+): ActivePlacement[] {
+  const activePlacements = inventory.map((record) => {
+    const { asset, id, group, type, state } = record;
+    assertInvariant(
       asset &&
         !Array.isArray(asset) &&
         asset.id &&
         ["appAssetLibraryImages", "appAssetLibraryVideos"].includes(asset.type) &&
         typeof group === "string" &&
         typeof type === "string" &&
-        active.includes(String(state)),
+        ACTIVE_PLACEMENT_STATES.includes(String(state)),
       "Check inactive or unknown placement " + id,
     );
     return { id, group, type, asset: { type: asset.type, id: asset.id } };
   });
-  ensure(new Set(result.map(key)).size === result.length, "Duplicate placement in live inventory");
-  return result;
+  assertInvariant(
+    new Set(activePlacements.map(placementAssetKey)).size === activePlacements.length,
+    "Duplicate placement in live inventory",
+  );
+  return activePlacements;
 }
 
-export async function readPlacements(localeId: string) {
-  const live = await list(
+export async function fetchLocalizationPlacements(
+  localizationId: string,
+): Promise<RawPlacementRecord[]> {
+  const resources = await fetchAllResources(
     "/v1/appStoreVersionLocalizations/" +
-      localeId +
+      localizationId +
       "/placements?include=image,video&sort=placementGroupPosition&limit=200",
   );
-  return parseInventory(
-    live.map((p) => ({
-      id: p.id,
-      group: p.attributes.placementGroup,
-      type: p.attributes.placementType,
-      state: p.attributes.state,
-      asset: p.relationships?.image?.data ?? p.relationships?.video?.data,
-    })),
-  );
+  return resources.map((placement) => ({
+    id: placement.id,
+    group: placement.attributes.placementGroup,
+    type: placement.attributes.placementType,
+    state: placement.attributes.state,
+    asset: placement.relationships?.image?.data ?? placement.relationships?.video?.data,
+  }));
 }
 
-export function planChanges(view: Inspection): ChangeSet {
-  const initial = parseInventory(view.inventory);
+export async function readActivePlacements(localizationId: string) {
+  return parseActivePlacements(await fetchLocalizationPlacements(localizationId));
+}
+
+export function planPlacementChanges(inspection: ListingInspection): PlacementChangeSet {
+  const initial = parseActivePlacements(inspection.inventory);
   const limits: Record<string, number> = {};
-  const requested = view.staged.map((a) => {
-    ensure(a.id && a.ready && a.resource && a.limit, "Wait for a compatible processed asset: " + a.name);
-    const slot = { group: a.group, type: a.placementType, asset: { type: a.resource, id: a.id } };
-    limits[bucket(slot)] = a.limit;
+  const requestedSlots = inspection.staged.map((stagedAsset) => {
+    assertInvariant(
+      stagedAsset.id && stagedAsset.ready && stagedAsset.resource && stagedAsset.limit,
+      "Wait for a compatible processed asset: " + stagedAsset.name,
+    );
+    const slot: PlacementSlot = {
+      group: stagedAsset.group,
+      type: stagedAsset.placementType,
+      asset: { type: stagedAsset.resource, id: stagedAsset.id },
+    };
+    limits[placementGroupBucket(slot)] = stagedAsset.limit;
     return slot;
   });
-  ensure(
-    new Set(requested.map(key)).size === requested.length,
+  assertInvariant(
+    new Set(requestedSlots.map(placementAssetKey)).size === requestedSlots.length,
     "Two entries resolve to the same library asset",
   );
-  const removing = new Set(view.removePlacementIds);
-  for (const id of removing) {
-    const old = initial.find((p) => p.id === id);
-    ensure(
-      old && !requested.some((p) => key(p) === key(old)),
-      "Unknown or still required placement " + id,
+  const removingIds = new Set(inspection.removePlacementIds);
+  for (const placementId of removingIds) {
+    const obsoletePlacement = initial.find((placement) => placement.id === placementId);
+    assertInvariant(
+      obsoletePlacement &&
+        !requestedSlots.some(
+          (requested) => placementAssetKey(requested) === placementAssetKey(obsoletePlacement),
+        ),
+      "Unknown or still required placement " + placementId,
     );
-    ensure(
-      requested.some((p) => p.type === old.type),
+    assertInvariant(
+      requestedSlots.some((requested) => requested.type === obsoletePlacement.type),
       "Removal needs replacement media of the same type",
     );
   }
-  const keep = initial.filter((p) => !removing.has(p.id) && !requested.some((a) => key(a) === key(p)));
-  const desired: Slot[] = [
-    ...requested,
-    ...keep.map(({ type, group, asset }) => ({ type, group, asset })),
+  const retainedPlacements = initial.filter(
+    (placement) =>
+      !removingIds.has(placement.id) &&
+      !requestedSlots.some(
+        (requested) => placementAssetKey(requested) === placementAssetKey(placement),
+      ),
+  );
+  const desired: PlacementSlot[] = [
+    ...requestedSlots,
+    ...retainedPlacements.map(({ type, group, asset }) => ({ type, group, asset })),
   ];
-  for (const [name, limit] of Object.entries(limits)) {
-    ensure(
-      desired.filter((p) => bucket(p) === name).length <= limit,
-      "Too many placements in " + name + ". Check removePlacementIds.",
+  for (const [bucketName, limit] of Object.entries(limits)) {
+    assertInvariant(
+      desired.filter((slot) => placementGroupBucket(slot) === bucketName).length <= limit,
+      "Too many placements in " + bucketName + ". Check removePlacementIds.",
     );
   }
   return { initial, desired, limits };
 }
 
 // Compare order within each media type. The API can interleave different groups.
-export function sequence(slots: Slot[]) {
-  return [...new Set(slots.map(bucket))]
+export function orderedSequenceByBucket(slots: PlacementSlot[]) {
+  return [...new Set(slots.map(placementGroupBucket))]
     .sort()
-    .map((name) => slots.filter((p) => bucket(p) === name).map(key));
+    .map((bucketName) =>
+      slots.filter((slot) => placementGroupBucket(slot) === bucketName).map(placementAssetKey),
+    );
 }
-export function fingerprint(slots: Placement[]) {
-  const ids = new Map(slots.map((p) => [key(p), p.id]));
-  return sequence(slots).map((group) => group.map((k) => [k, ids.get(k)]));
+
+export function inventoryFingerprint(placements: ActivePlacement[]) {
+  const idByAssetKey = new Map(
+    placements.map((placement) => [placementAssetKey(placement), placement.id]),
+  );
+  return orderedSequenceByBucket(placements).map((bucketKeys) =>
+    bucketKeys.map((assetKey) => [assetKey, idByAssetKey.get(assetKey)]),
+  );
 }
-export type Edit =
-  | { kind: "add"; slot: Slot }
-  | { kind: "remove"; placement: Placement }
-  | { kind: "order"; group: string; ordered: Placement[] };
-export function nextEdit(plan: ChangeSet, current: Placement[]): Edit | undefined {
-  const { initial, desired, limits } = plan;
-  const obsolete = current.filter((p) => !desired.some((d) => key(d) === key(p)));
-  for (const old of obsolete)
-    ensure(
-      initial.some((p) => p.id === old.id && key(p) === key(old)),
+
+export type PlacementEdit =
+  | { kind: "add"; slot: PlacementSlot }
+  | { kind: "remove"; placement: ActivePlacement }
+  | { kind: "order"; group: string; ordered: ActivePlacement[] };
+
+export function nextPlacementEdit(
+  changeSet: PlacementChangeSet,
+  currentPlacements: ActivePlacement[],
+): PlacementEdit | undefined {
+  const { initial, desired, limits } = changeSet;
+  const obsoletePlacements = currentPlacements.filter(
+    (current) =>
+      !desired.some((wanted) => placementAssetKey(wanted) === placementAssetKey(current)),
+  );
+  for (const obsolete of obsoletePlacements)
+    assertInvariant(
+      initial.some(
+        (snapshotPlacement) =>
+          snapshotPlacement.id === obsolete.id &&
+          placementAssetKey(snapshotPlacement) === placementAssetKey(obsolete),
+      ),
       "Refusing to remove a placement outside the snapshot",
     );
-  const missing = desired.filter((p) => !current.some((c) => key(c) === key(p)));
+  const missingSlots = desired.filter(
+    (wanted) =>
+      !currentPlacements.some(
+        (current) => placementAssetKey(current) === placementAssetKey(wanted),
+      ),
+  );
   // Fill available capacity before detaching a previous placement.
-  for (const slot of missing) {
-    const limit = limits[bucket(slot)];
-    ensure(limit, "No verified capacity for " + bucket(slot));
-    if (current.filter((p) => bucket(p) === bucket(slot)).length < limit) return { kind: "add", slot };
+  for (const slot of missingSlots) {
+    const bucketName = placementGroupBucket(slot);
+    const limit = limits[bucketName];
+    assertInvariant(limit, "No verified capacity for " + bucketName);
+    const currentBucketCount = currentPlacements.filter(
+      (current) => placementGroupBucket(current) === bucketName,
+    ).length;
+    if (currentBucketCount < limit) return { kind: "add", slot };
   }
-  const full = missing[0];
-  const drop = full ? obsolete.find((p) => bucket(p) === bucket(full)) : obsolete[0];
-  if (drop) return { kind: "remove", placement: drop };
-  ensure(!full, "No authorized placement can be removed to free capacity");
-  const sortTypes = ["APP_PREVIEW", "APP_SCREENSHOT"];
-  for (const group of new Set(desired.map((p) => p.group))) {
-    const now = current.filter((c) => c.group === group);
-    const wanted = desired.filter((c) => c.group === group);
-    if (same(sequence(now), sequence(wanted))) continue;
-    ensure(
-      now.every((p) => sortTypes.includes(p.type)),
-      "Unexpected non-orderable group " + group,
+  const blockedSlot = missingSlots[0];
+  const removablePlacement = blockedSlot
+    ? obsoletePlacements.find(
+        (obsolete) => placementGroupBucket(obsolete) === placementGroupBucket(blockedSlot),
+      )
+    : obsoletePlacements[0];
+  if (removablePlacement) return { kind: "remove", placement: removablePlacement };
+  assertInvariant(!blockedSlot, "No authorized placement can be removed to free capacity");
+  for (const groupName of new Set(desired.map((slot) => slot.group))) {
+    const currentGroup = currentPlacements.filter((current) => current.group === groupName);
+    const desiredGroup = desired.filter((wanted) => wanted.group === groupName);
+    if (deepEqualJson(orderedSequenceByBucket(currentGroup), orderedSequenceByBucket(desiredGroup)))
+      continue;
+    assertInvariant(
+      currentGroup.every((placement) => ORDERABLE_PLACEMENT_TYPES.includes(placement.type)),
+      "Unexpected non-orderable group " + groupName,
     );
-    const ordered = sortTypes.flatMap((type) =>
-      wanted
-        .filter((w) => w.type === type)
-        .map((w) => {
-          const live = now.find((c) => key(c) === key(w));
-          ensure(live, "Cannot order an absent placement");
-          return live;
+    const ordered = ORDERABLE_PLACEMENT_TYPES.flatMap((placementType) =>
+      desiredGroup
+        .filter((wanted) => wanted.type === placementType)
+        .map((wanted) => {
+          const livePlacement = currentGroup.find(
+            (current) => placementAssetKey(current) === placementAssetKey(wanted),
+          );
+          assertInvariant(livePlacement, "Cannot order an absent placement");
+          return livePlacement;
         }),
     );
-    return { kind: "order", group, ordered };
+    return { kind: "order", group: groupName, ordered };
   }
   return undefined;
 }
 
-export function editRequest(edit: Edit, localeId: string) {
-  const localization = { data: { type: "appStoreVersionLocalizations", id: localeId } };
+export function buildPlacementEditRequest(edit: PlacementEdit, localizationId: string) {
+  const localizationRelationship = {
+    data: { type: "appStoreVersionLocalizations", id: localizationId },
+  };
   if (edit.kind === "remove")
     return {
       method: "DELETE" as const,
@@ -163,7 +241,7 @@ export function editRequest(edit: Edit, localeId: string) {
     };
   if (edit.kind === "add") {
     const { asset, group, type } = edit.slot;
-    const field = asset.type === "appAssetLibraryImages" ? "image" : "video";
+    const relationshipField = asset.type === "appAssetLibraryImages" ? "image" : "video";
     return {
       method: "POST" as const,
       path: "/v1/appAssetLibraryPlacements",
@@ -171,7 +249,10 @@ export function editRequest(edit: Edit, localeId: string) {
         data: {
           type: "appAssetLibraryPlacements",
           attributes: { placementType: type, placementGroup: group },
-          relationships: { [field]: { data: asset }, appStoreVersionLocalization: localization },
+          relationships: {
+            [relationshipField]: { data: asset },
+            appStoreVersionLocalization: localizationRelationship,
+          },
         },
       },
     };
@@ -184,9 +265,12 @@ export function editRequest(edit: Edit, localeId: string) {
         type: "appAssetLibraryPlacementOrderingRequests",
         attributes: { placementGroup: edit.group },
         relationships: {
-          appStoreVersionLocalization: localization,
+          appStoreVersionLocalization: localizationRelationship,
           orderedPlacements: {
-            data: edit.ordered.map((p) => ({ type: "appAssetLibraryPlacements", id: p.id })),
+            data: edit.ordered.map((placement) => ({
+              type: "appAssetLibraryPlacements",
+              id: placement.id,
+            })),
           },
         },
       },
@@ -195,15 +279,37 @@ export function editRequest(edit: Edit, localeId: string) {
 }
 
 // Accept only the expected one-step change, including after a lost response.
-export function observed(before: Placement[], after: Placement[], edit: Edit) {
+export function hasObservedPlacementEdit(
+  beforePlacements: ActivePlacement[],
+  afterPlacements: ActivePlacement[],
+  edit: PlacementEdit,
+) {
   if (edit.kind === "add") {
-    const added = after.find((p) => key(p) === key(edit.slot));
-    return !!added && same(fingerprint(before), fingerprint(after.filter((p) => p.id !== added.id)));
+    const addedPlacement = afterPlacements.find(
+      (placement) => placementAssetKey(placement) === placementAssetKey(edit.slot),
+    );
+    return (
+      !!addedPlacement &&
+      deepEqualJson(
+        inventoryFingerprint(beforePlacements),
+        inventoryFingerprint(
+          afterPlacements.filter((placement) => placement.id !== addedPlacement.id),
+        ),
+      )
+    );
   }
   if (edit.kind === "remove")
-    return same(fingerprint(before.filter((p) => p.id !== edit.placement.id)), fingerprint(after));
-  return same(
-    fingerprint([...before.filter((p) => p.group !== edit.group), ...edit.ordered]),
-    fingerprint(after),
+    return deepEqualJson(
+      inventoryFingerprint(
+        beforePlacements.filter((placement) => placement.id !== edit.placement.id),
+      ),
+      inventoryFingerprint(afterPlacements),
+    );
+  return deepEqualJson(
+    inventoryFingerprint([
+      ...beforePlacements.filter((placement) => placement.group !== edit.group),
+      ...edit.ordered,
+    ]),
+    inventoryFingerprint(afterPlacements),
   );
 }

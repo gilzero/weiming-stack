@@ -10,9 +10,18 @@ import sys
 import tempfile
 
 SKILL = pathlib.Path(__file__).resolve().parents[2] / "skills/apple-mr"
-CONCATENATED = {"scenes", "spatial-ui", "realitykit", "arkit-visionos", "blending", "shared-experiences"}
+CONCATENATED = {
+    "scenes",
+    "spatial-ui",
+    "realitykit",
+    "arkit-visionos",
+    "blending",
+    "shared-experiences",
+}
 PLATFORMS = {"xros": "visionos", "ios": "ios", "macosx": "macos", "shared": "shared"}
-BLOCK = re.compile(r"^(?:<!-- check: (\w+) -->\s*)?```swift[ \t]*\n(.*?)^```[ \t]*$", re.DOTALL | re.MULTILINE)
+BLOCK = re.compile(
+    r"^(?:<!-- check: (\w+) -->\s*)?```swift[ \t]*\n(.*?)^```[ \t]*$", re.DOTALL | re.MULTILINE
+)
 
 
 def compile_swift(label: str, platform: str, source: str) -> bool:
@@ -21,7 +30,9 @@ def compile_swift(label: str, platform: str, source: str) -> bool:
         path.write_text(source)
         run = subprocess.run(
             [str(SKILL / "scripts/typecheck.sh"), "--platform", platform, str(path)],
-            check=False, capture_output=True, text=True
+            check=False,
+            capture_output=True,
+            text=True,
         )
     success = run.returncode == 0 and not re.search(r"\bwarning:", run.stderr)
     print(f"{'ok  ' if success else 'FAIL'} {label} ({platform})", flush=True)

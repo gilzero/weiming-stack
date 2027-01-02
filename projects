@@ -4,4 +4,4 @@
 set -euo pipefail
 unset CDPATH
 root=$(cd -P -- "$(dirname -- "$0")" && pwd)
-exec uv run --locked --project "$root" python "$root/scripts/projects.py" "$@"
+PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec uv run --locked --project "$root" python "$root/scripts/projects.py" "$@"

@@ -3,4 +3,4 @@
 interface:
   display_name: "WeChat Mini Games"
   short_description: "Build, debug and ship WeChat mini games"
-  default_prompt: "Use $weixin-game to review this game’s input and canvas scaling on phones."
+  default_prompt: "Use $wechat-minigame to review this game’s input and canvas scaling on phones."

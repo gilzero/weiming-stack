@@ -1,6 +1,6 @@
 # Asset plan and commands
 
-Use one JSON file per platform, version and locale. Paths inside the plan resolve relative to the JSON file. Paths passed directly on the command line resolve from the current directory. Set `SKILL` to the directory containing this skill’s `SKILL.md` and `PLAN` to the path to the JSON file.
+Use one JSON file per platform, version and locale. Paths inside the plan resolve relative to the JSON file. Paths passed directly on the command line resolve from the current directory. Set `SKILL_DIR` to the directory containing this skill’s `SKILL.md` and `PLAN` to the path to the JSON file.
 
 For a local proof, start with the [one-screenshot example](#make-your-first-proof). To use the same plan with App Store Connect, add the target fields below. Quote every value, including numeric IDs and build numbers.
 
@@ -99,9 +99,9 @@ For the example above, run these commands from the folder containing `plan.json`
 
 ```bash
 PLAN="$PWD/plan.json"
-swift "$SKILL/scripts/compose.swift" "$PLAN"
-bash "$SKILL/scripts/preview.sh" recording.mov 886x1920 en-US/AppPreviews/Trails-iPhone.mp4
-bun "$SKILL/scripts/assets.ts" check "$PLAN"
+swift "$SKILL_DIR/scripts/compose.swift" "$PLAN"
+bash "$SKILL_DIR/scripts/preview.sh" recording.mov 886x1920 en-US/AppPreviews/Trails-iPhone.mp4
+bun "$SKILL_DIR/scripts/assets.ts" check "$PLAN"
 ```
 
 - The Swift tool runs on Mac. It exports opaque sRGB PNGs with a short two-part caption and optionally a JPEG proof in plan order. It preserves the source aspect ratio. Use a new output path for revisions. Review corner clipping, legibility and positioning at actual size.
@@ -111,7 +111,7 @@ bun "$SKILL/scripts/assets.ts" check "$PLAN"
 Without a reference file, `checkedAgainstReference` is `false`. To check dimensions, file sizes, categories and group limits offline, save the JSON response from `GET /v1/appAssetLibraryRefData` as `ref.json` in your private working folder. The validator accepts the response with its `data` field or the resource array itself.
 
 ```sh
-bun "$SKILL/scripts/assets.ts" check "$PLAN" ref.json
+bun "$SKILL_DIR/scripts/assets.ts" check "$PLAN" ref.json
 ```
 
 A `true` result for `checkedAgainstReference` means the validator used the supplied rules. It cannot establish how recent those rules are. [Authenticated inspection](publishing.md#inspect-and-stage) reads current reference data directly.
@@ -139,12 +139,12 @@ On a Mac, put an iPhone screenshot named `capture.png` in a new working folder. 
 }
 ```
 
-In that folder, with `SKILL` set as above, run the following commands. No Apple credentials are needed.
+In that folder, with `SKILL_DIR` set as above, run the following commands. No Apple credentials are needed.
 
 ```sh
-bash "$SKILL/scripts/doctor.sh" compose
-swift "$SKILL/scripts/compose.swift" plan.json
-bun "$SKILL/scripts/assets.ts" check plan.json
+bash "$SKILL_DIR/scripts/doctor.sh" compose
+swift "$SKILL_DIR/scripts/compose.swift" plan.json
+bun "$SKILL_DIR/scripts/assets.ts" check plan.json
 ```
 
 Open `01-route.png` at full size and `proof.jpg` at thumbnail size. The renderer preserves the original capture and refuses to overwrite either output. For another pass, choose fresh paths for both. The report shows `checkedAgainstReference: false` until you supply [Apple reference data](#local-production).

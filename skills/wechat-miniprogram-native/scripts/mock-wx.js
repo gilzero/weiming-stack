@@ -2,7 +2,7 @@
 // @desc: load page handlers with stubbed wx
 //
 // Usage (bun or node, CommonJS files built with Page(), Component() or App()):
-//   const { loadPage, checkRoutes } = require('<skill>/scripts/mock-wx.js')
+//   const { loadPage, checkRoutes } = require('<SKILL_DIR>/scripts/mock-wx.js')
 //   const { page, calls, storage } = loadPage('pages/orders/detail.js', { stack: 1 })
 //   page.onLoad({ id: '101' })
 //   const { page: app } = loadPage('app.js')  // then pass { app } when loading pages

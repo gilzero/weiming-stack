@@ -3,153 +3,171 @@
 import { createHash, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 
-const origin = "https://api.appstoreconnect.apple.com";
-export type Link = { type: string; id: string };
-export type Resource<A = Record<string, unknown>> = Link & {
+const ASC_API_ORIGIN = "https://api.appstoreconnect.apple.com";
+export type AscLink = { type: string; id: string };
+export type AscResource<A = Record<string, unknown>> = AscLink & {
   attributes: A;
-  relationships?: Record<string, { data?: Link | Link[] | null }>;
+  relationships?: Record<string, { data?: AscLink | AscLink[] | null }>;
 };
-type Document<A> = { data: Resource<A> | Resource<A>[] | null; links?: { next?: string | null } };
-type Operation = {
+type AscDocument<A> = {
+  data: AscResource<A> | AscResource<A>[] | null;
+  links?: { next?: string | null };
+};
+type UploadOperation = {
   url: string;
   method: string;
   requestHeaders: { name: string; value: string }[];
   offset: number;
   length: number;
 };
-export type Media = {
+export type LibraryMediaAttributes = {
   fileName: string;
   fileSize: number;
   category: string;
   state: string;
   specId?: string;
-  uploadOperations?: Operation[];
+  uploadOperations?: UploadOperation[];
 };
 
-function token() {
+function createAscJwt(): string {
   const env = process.env;
-  const kid = env.APP_STORE_CONNECT_API_KEY_ID ?? env.APP_STORE_CONNECT_API_KEY;
-  const iss = env.APP_STORE_CONNECT_API_ISSUER_ID ?? env.APP_STORE_CONNECT_API_ISSUER;
-  const path = env.APP_STORE_CONNECT_API_KEY_PATH ?? env.APP_STORE_CONNECT_API_P8_PATH;
-  if (!kid || !iss || !path)
+  const keyId = env.APP_STORE_CONNECT_API_KEY_ID ?? env.APP_STORE_CONNECT_API_KEY;
+  const issuerId = env.APP_STORE_CONNECT_API_ISSUER_ID ?? env.APP_STORE_CONNECT_API_ISSUER;
+  const privateKeyPath = env.APP_STORE_CONNECT_API_KEY_PATH ?? env.APP_STORE_CONNECT_API_P8_PATH;
+  if (!keyId || !issuerId || !privateKeyPath)
     throw new Error("Missing App Store Connect key ID, issuer ID or private key path");
-  const encode = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
-  const iat = Math.floor(Date.now() / 1000);
-  const message =
-    encode({ alg: "ES256", kid, typ: "JWT" }) +
+  const encodeSegment = (payload: object) =>
+    Buffer.from(JSON.stringify(payload)).toString("base64url");
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const signingInput =
+    encodeSegment({ alg: "ES256", kid: keyId, typ: "JWT" }) +
     "." +
-    encode({ iss, iat, exp: iat + 600, aud: "appstoreconnect-v1" });
-  const signature = sign("sha256", Buffer.from(message), {
-    key: readFileSync(path),
+    encodeSegment({ iss: issuerId, iat: issuedAt, exp: issuedAt + 600, aud: "appstoreconnect-v1" });
+  const signature = sign("sha256", Buffer.from(signingInput), {
+    key: readFileSync(privateKeyPath),
     dsaEncoding: "ieee-p1363",
   });
-  return message + "." + signature.toString("base64url");
+  return signingInput + "." + signature.toString("base64url");
 }
 
-export async function request<A = Record<string, unknown>>(
+export async function sendAscRequest<A = Record<string, unknown>>(
   method: "GET" | "POST" | "PATCH" | "DELETE",
-  path: string,
+  resourcePath: string,
   body?: unknown,
-): Promise<Document<A>> {
-  const url = new URL(path, origin);
-  if (url.origin !== origin || !url.pathname.startsWith("/v1/"))
+): Promise<AscDocument<A>> {
+  const endpointUrl = new URL(resourcePath, ASC_API_ORIGIN);
+  if (endpointUrl.origin !== ASC_API_ORIGIN || !endpointUrl.pathname.startsWith("/v1/"))
     throw new Error("Invalid ASC resource path");
-  const response = await fetch(url, {
+  const response = await fetch(endpointUrl, {
     method,
     redirect: "error",
     signal: AbortSignal.timeout(45000),
-    headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" },
+    headers: { Authorization: "Bearer " + createAscJwt(), "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!response.ok) {
-    const raw = await response.text();
+    const rawBody = await response.text();
     let reason = "Inspect the current resource before retrying";
-    if (raw.trim().startsWith("{")) {
-      const parsed = JSON.parse(raw) as { errors?: { code: string; title: string }[] };
-      const error = parsed.errors?.[0];
-      if (error) reason = error.code + " " + error.title.replace(/https?:\/\/\S+/g, "[redacted]");
+    if (rawBody.trim().startsWith("{")) {
+      const parsed = JSON.parse(rawBody) as { errors?: { code: string; title: string }[] };
+      const firstError = parsed.errors?.[0];
+      if (firstError)
+        reason =
+          firstError.code + " " + firstError.title.replace(/https?:\/\/\S+/g, "[redacted]");
     }
-    throw new Error([method, url.pathname, response.status, reason].join(" "));
+    throw new Error([method, endpointUrl.pathname, response.status, reason].join(" "));
   }
-  return response.status === 204 ? { data: null } : ((await response.json()) as Document<A>);
+  return response.status === 204 ? { data: null } : ((await response.json()) as AscDocument<A>);
 }
-export async function one<A = Record<string, unknown>>(path: string) {
-  const { data } = await request<A>("GET", path);
-  if (!data || Array.isArray(data)) throw new Error("Expected one ASC resource at " + path);
+
+export async function fetchResource<A = Record<string, unknown>>(resourcePath: string) {
+  const { data } = await sendAscRequest<A>("GET", resourcePath);
+  if (!data || Array.isArray(data)) throw new Error("Expected one ASC resource at " + resourcePath);
   return data;
 }
-export async function list<A = Record<string, unknown>>(path: string) {
-  const out: Resource<A>[] = [];
-  const seen = new Set<string>();
-  let next: string | null | undefined = path;
-  while (next) {
-    if (seen.has(next) || seen.size >= 100) throw new Error("Unexpected pagination at " + path);
-    seen.add(next);
-    const doc: Document<A> = await request<A>("GET", next);
-    if (!Array.isArray(doc.data)) throw new Error("Expected a collection at " + path);
-    out.push(...doc.data);
-    next = doc.links?.next;
+
+export async function fetchAllResources<A = Record<string, unknown>>(resourcePath: string) {
+  const collected: AscResource<A>[] = [];
+  const visitedPages = new Set<string>();
+  let nextUrl: string | null | undefined = resourcePath;
+  while (nextUrl) {
+    if (visitedPages.has(nextUrl) || visitedPages.size >= 100)
+      throw new Error("Unexpected pagination at " + resourcePath);
+    visitedPages.add(nextUrl);
+    const page: AscDocument<A> = await sendAscRequest<A>("GET", nextUrl);
+    if (!Array.isArray(page.data)) throw new Error("Expected a collection at " + resourcePath);
+    collected.push(...page.data);
+    nextUrl = page.links?.next;
   }
-  return out;
+  return collected;
 }
-export const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-export async function transfer(
-  library: Link,
-  kind: "Images" | "Videos",
-  local: { path: string; hash: string; name: string; size: number; category: string },
+
+export const sha256Hex = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+export async function uploadLibraryAsset(
+  library: AscLink,
+  mediaKind: "Images" | "Videos",
+  localFile: { path: string; hash: string; name: string; size: number; category: string },
 ) {
-  const bytes = await Bun.file(local.path).bytes();
-  if (digest(bytes) !== local.hash) throw new Error("File changed after check: " + local.name);
-  const type = "appAssetLibrary" + kind,
-    endpoint = "/v1/" + type;
+  const bytes = await Bun.file(localFile.path).bytes();
+  if (sha256Hex(bytes) !== localFile.hash)
+    throw new Error("File changed after check: " + localFile.name);
+  const resourceType = "appAssetLibrary" + mediaKind;
+  const endpoint = "/v1/" + resourceType;
   const attributes = {
-    fileName: local.name,
-    fileSize: local.size,
-    category: local.category,
-    referenceName: local.name.replace(/\.[^.]+$/, ""),
+    fileName: localFile.name,
+    fileSize: localFile.size,
+    category: localFile.category,
+    referenceName: localFile.name.replace(/\.[^.]+$/, ""),
   };
-  const { data } = await request<Media>("POST", endpoint, {
+  const { data: reservation } = await sendAscRequest<LibraryMediaAttributes>("POST", endpoint, {
     data: {
-      type,
+      type: resourceType,
       attributes,
       relationships: { assetLibrary: { data: { type: library.type, id: library.id } } },
     },
   });
-  if (!data || Array.isArray(data) || !data.attributes.uploadOperations?.length)
-    throw new Error("Missing Apple upload operations for " + local.name);
-  console.error("Reserved", local.name, data.id);
-  let offset = 0;
-  for (const op of [...data.attributes.uploadOperations].sort((a, b) => a.offset - b.offset)) {
+  if (!reservation || Array.isArray(reservation) || !reservation.attributes.uploadOperations?.length)
+    throw new Error("Missing Apple upload operations for " + localFile.name);
+  console.error("Reserved", localFile.name, reservation.id);
+  let byteOffset = 0;
+  const sortedOperations = [...reservation.attributes.uploadOperations].sort(
+    (left, right) => left.offset - right.offset,
+  );
+  for (const operation of sortedOperations) {
     if (
-      op.offset !== offset ||
-      !Number.isSafeInteger(op.length) ||
-      op.length <= 0 ||
-      offset + op.length > bytes.length ||
-      new URL(op.url).protocol !== "https:" ||
-      op.method !== "PUT"
+      operation.offset !== byteOffset ||
+      !Number.isSafeInteger(operation.length) ||
+      operation.length <= 0 ||
+      byteOffset + operation.length > bytes.length ||
+      new URL(operation.url).protocol !== "https:" ||
+      operation.method !== "PUT"
     )
-      throw new Error("Unexpected upload operation for " + data.id);
-    const headers = Object.fromEntries(op.requestHeaders.map((h) => [h.name, h.value]));
-    let status: number;
+      throw new Error("Unexpected upload operation for " + reservation.id);
+    const headers = Object.fromEntries(
+      operation.requestHeaders.map((header) => [header.name, header.value]),
+    );
+    let statusCode: number;
     try {
-      const result = await fetch(op.url, {
-        method: op.method,
+      const uploadResponse = await fetch(operation.url, {
+        method: operation.method,
         headers,
-        body: bytes.slice(offset, offset + op.length),
+        body: bytes.slice(byteOffset, byteOffset + operation.length),
         redirect: "error",
         signal: AbortSignal.timeout(120000),
       });
-      status = result.status;
-      await result.arrayBuffer();
+      statusCode = uploadResponse.status;
+      await uploadResponse.arrayBuffer();
     } catch {
-      throw new Error("Upload interrupted. Reconcile reservation " + data.id);
+      throw new Error("Upload interrupted. Reconcile reservation " + reservation.id);
     }
-    if (status < 200 || status >= 300) throw new Error("Upload returned " + status + " for " + data.id);
-    offset += op.length;
+    if (statusCode < 200 || statusCode >= 300)
+      throw new Error("Upload returned " + statusCode + " for " + reservation.id);
+    byteOffset += operation.length;
   }
-  if (offset !== bytes.length) throw new Error("Incomplete byte ranges for " + data.id);
-  await request("PATCH", endpoint + "/" + data.id, {
-    data: { type, id: data.id, attributes: { uploaded: true } },
+  if (byteOffset !== bytes.length) throw new Error("Incomplete byte ranges for " + reservation.id);
+  await sendAscRequest("PATCH", endpoint + "/" + reservation.id, {
+    data: { type: resourceType, id: reservation.id, attributes: { uploaded: true } },
   });
-  return data.id;
+  return reservation.id;
 }

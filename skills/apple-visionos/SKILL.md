@@ -1,9 +1,10 @@
 ---
-name: visionos-specialist
+name: apple-visionos
 description: Build, debug and review native Apple Vision Pro apps targeting visionOS 27.3. Use for visionOS SwiftUI scenes, volumes, immersive spaces, spatial UI, RealityKit input and rendering, ARKit providers, spatial accessories, headset testing and App Store readiness. Use for visionOS SDK lookups and build errors. For generic SwiftUI, RealityKit or ARKit requests, check for a Vision Pro target first.
+license: MIT
 ---
 
-# visionOS specialist
+# Apple visionOS
 
 Use **visionOS 27.3** as the minimum deployment target and Swift 6 language mode. Call available APIs directly. Keep checks for hardware support, permissions and tracking state.
 

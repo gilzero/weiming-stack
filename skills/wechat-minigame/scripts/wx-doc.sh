@@ -11,11 +11,22 @@ set -eu
 BASE_URL=https://developers.weixin.qq.com/minigame/dev
 # Any API page carries the full site index in its sidebar.
 INDEX_PAGE=api/render/canvas/wx.createCanvas.html
-INDEX_CACHE="${TMPDIR:-/tmp}/wx-doc-index-v2-$(date +%Y%m%d).txt"
+CACHE_DIR="${TMPDIR:-/tmp}/wx-doc-$(id -u)"
+INDEX_CACHE="$CACHE_DIR/index-v2-$(date +%Y%m%d).txt"
 
 fail() {
   echo "wx-doc: $1" >&2
   exit 1
+}
+
+ensure_cache_dir() {
+  if [ ! -e "$CACHE_DIR" ]; then
+    mkdir -m 700 "$CACHE_DIR" || fail "could not create cache directory $CACHE_DIR"
+  fi
+  if [ -L "$CACHE_DIR" ] || [ ! -d "$CACHE_DIR" ] || [ ! -O "$CACHE_DIR" ]; then
+    fail "unsafe cache directory $CACHE_DIR"
+  fi
+  chmod 700 "$CACHE_DIR" 2>/dev/null || true
 }
 
 # The site serves gzip whether or not it was asked for, so --compressed is required.
@@ -24,9 +35,10 @@ fetch() {
 }
 
 build_index() {
+  ensure_cache_dir
   [ -s "$INDEX_CACHE" ] && return 0
-  index_html=$(mktemp)
-  index_rows=$(mktemp)
+  index_html=$(mktemp "$CACHE_DIR/index-html.XXXXXX")
+  index_rows=$(mktemp "$CACHE_DIR/index-rows.XXXXXX")
   trap 'rm -f "$index_html" "$index_rows"' EXIT
   fetch --fail "$BASE_URL/$INDEX_PAGE" >"$index_html" || { echo 'wx-doc: index evidence unavailable' >&2; exit 2; }
   # Split anchors without requiring a JS runtime in the installed skill.
@@ -41,7 +53,7 @@ build_index() {
     }
   ' | sort -u >"$index_rows"
   [ -s "$index_rows" ] || { echo "wx-doc: could not verify the site index from $BASE_URL/$INDEX_PAGE" >&2; exit 2; }
-  mv "$index_rows" "$INDEX_CACHE"
+  mv -f "$index_rows" "$INDEX_CACHE"
 }
 
 find_pages() {
@@ -102,7 +114,8 @@ read_page() {
     *) page=$(printf '%s' "$1" | sed -e 's|^\./||' -e 's|^/*minigame/dev/||'); url="$BASE_URL/$page" ;;
   esac
   url=$(printf '%s' "$url" | sed -e 's|[?#].*$||' -e 's|\.html$||' -e 's|\.md$||').md
-  body_file=$(mktemp)
+  ensure_cache_dir
+  body_file=$(mktemp "$CACHE_DIR/body.XXXXXX")
   trap 'rm -f "$body_file"' EXIT
   status=$(fetch -o "$body_file" -w '%{http_code}' "$url") || { echo "wx-doc: evidence unavailable for $url" >&2; exit 2; }
   case "$status" in

@@ -39,10 +39,10 @@ When retiring a listing, follow the [closure checklist](closure-checklist.md). R
 
 ## Check channel exceptions
 
-From the root, run the [read-only comparison](../scripts/check-channel-gaps.ts) for the affected ledgers. Set `SKILL` to the absolute directory of the loaded `specialty-coffee-atlas/SKILL.md`. This example checks all four fixed sets in Bash or Zsh. Use `HEAD` only for uncommitted edits against an approved checkout. Otherwise substitute the reviewed base commit.
+From the root, run the [read-only comparison](../scripts/check-channel-gaps.ts) for the affected ledgers. Set `SKILL_DIR` to the absolute directory of the loaded `specialty-coffee-atlas/SKILL.md`. This example checks all four fixed sets in Bash or Zsh. Use `HEAD` only for uncommitted edits against an approved checkout. Otherwise substitute the reviewed base commit.
 
 ```bash
-bun "$SKILL/scripts/check-channel-gaps.ts" HEAD \
+bun "$SKILL_DIR/scripts/check-channel-gaps.ts" HEAD \
   apps/{hk,melbourne,shanghai,taipei}/Coffee*/Data/*CatalogVerification.swift
 ```
 

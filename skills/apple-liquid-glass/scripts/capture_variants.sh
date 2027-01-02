@@ -25,13 +25,26 @@ if [ "$simulator" = booted ]; then
 fi
 
 original_appearance=$(xcrun simctl ui "$simulator" appearance)
+case "$original_appearance" in
+  light|dark) ;;
+  *) original_appearance=light ;;
+esac
 original_text=$(xcrun simctl ui "$simulator" content_size)
+case "$original_text" in
+  ""|unknown|unsupported) original_text=large ;;
+esac
 original_contrast=$(xcrun simctl ui "$simulator" increase_contrast)
+case "$original_contrast" in
+  enabled|disabled) ;;
+  *) original_contrast=disabled ;;
+esac
 
 restore_settings() {
-  xcrun simctl ui "$simulator" appearance "$original_appearance"
-  xcrun simctl ui "$simulator" content_size "$original_text"
-  xcrun simctl ui "$simulator" increase_contrast "$original_contrast"
+  local status=$?
+  xcrun simctl ui "$simulator" appearance "$original_appearance" || status=1
+  xcrun simctl ui "$simulator" content_size "$original_text" || status=1
+  xcrun simctl ui "$simulator" increase_contrast "$original_contrast" || status=1
+  return "$status"
 }
 trap restore_settings EXIT
 

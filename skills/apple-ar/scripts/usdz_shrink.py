@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # @file: usdz_shrink.py
-# @desc: cap texture size and repack USDZ
+# @desc: resize textures and repack USDZ
 """Shrink a vendor USDZ for on-demand AR delivery.
 
 Usage: usdz_shrink.py IN.usdz OUT.usdz [--max-texture 2048] [--jpeg-quality 85] [--keep-png]
@@ -171,7 +171,8 @@ def jpeg_destination(texture: Path) -> Path:
 
 
 def shrink(source: Path, destination: Path, max_texture: int, jpeg_quality: int, keep_png: bool) -> None:
-    if destination.resolve() == source.resolve():
+    # Case-only aliases on macOS can have distinct resolved path strings.
+    if destination.resolve() == source.resolve() or (destination.exists() and source.samefile(destination)):
         raise ShrinkError("OUT.usdz must differ from IN.usdz")
     with tempfile.TemporaryDirectory(dir=destination.parent) as scratch:
         staging = Path(scratch).resolve()

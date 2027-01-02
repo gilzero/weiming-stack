@@ -2,7 +2,7 @@
 # @desc: Configure stack validation tools
 [project]
 name = "weiming-stack"
-version = "1.0.1"
+version = "2.0.0"
 requires-python = ">=3.12,<3.13"
 dependencies = []
 
@@ -13,7 +13,7 @@ files = ["scripts", "tests"]
 
 [tool.ruff]
 line-length = 100
-src = ["scripts", "tests"]
+src = ["scripts", "tests", "evals"]
 
 [tool.ruff.lint]
 extend-select = ["I", "UP", "B"]

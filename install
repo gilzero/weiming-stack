@@ -3,17 +3,18 @@
 # @desc: Clone and install Weiming Stack
 set -euo pipefail
 unset CDPATH
-dest="${WEIMING_STACK_DIR:-${HOME:?}/gilzero.dev/weiming-stack}"
-case "$dest" in /*) ;; *) echo 'Use an absolute WEIMING_STACK_DIR' >&2; exit 2 ;; esac
-if [[ ! -e $dest && ! -L $dest ]]; then
-  mkdir -p "$(dirname -- "$dest")"
-  git clone --branch main https://github.com/gilzero/weiming-stack.git "$dest"
+fail() { printf 'weiming-stack: %s\n' "$1" >&2; exit "${2:-1}"; }
+checkout_dir="${WEIMING_STACK_DIR:-${HOME:?}/gilzero.dev/weiming-stack}"
+case "$checkout_dir" in /*) ;; *) fail 'Use an absolute WEIMING_STACK_DIR' 2 ;; esac
+if [[ ! -e $checkout_dir && ! -L $checkout_dir ]]; then
+  mkdir -p "$(dirname -- "$checkout_dir")"
+  git clone --branch main https://github.com/gilzero/weiming-stack.git "$checkout_dir"
 fi
-[[ -e $dest/.git ]] || { echo "Expected a Git checkout at $dest" >&2; exit 1; }
-origin=$(git -C "$dest" remote get-url origin)
+[[ -e $checkout_dir/.git ]] || fail "Expected a Git checkout at $checkout_dir"
+origin=$(git -C "$checkout_dir" remote get-url origin)
 case "${origin%.git}" in
   https://github.com/gilzero/weiming-stack|git@github.com:gilzero/weiming-stack|ssh://git@github.com/gilzero/weiming-stack) ;;
-  *) echo "Unexpected origin at $dest. Nothing installed." >&2; exit 1 ;;
+  *) fail "Unexpected origin at $checkout_dir. Nothing installed." ;;
 esac
-"$dest/doctor" --bundle
-"$dest/setup" "$@"
+"$checkout_dir/doctor" --bundle
+"$checkout_dir/setup" "$@"

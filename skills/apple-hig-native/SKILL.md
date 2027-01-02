@@ -1,6 +1,7 @@
 ---
 name: apple-hig-native
 description: Apply Apple's current Human Interface Guidelines (2026 edition, Liquid Glass, iOS 27, iPhone Duo) when designing, building, adapting or reviewing native Apple apps for iPhone, iPhone Duo, iPad, Mac and Apple Watch. Use whenever the work touches how a SwiftUI, UIKit or AppKit app looks, is structured or behaves, such as choosing between tab bar, sidebar and split view, laying out a screen, toolbars, sheets, alerts, menus, search placement, Dynamic Type, Dark Mode, color, accessibility, widgets, Live Activities, complications, notifications, app icons, Sign in with Apple or Apple Pay buttons, or wording of labels and alerts. Also use for "make this feel native", "is this HIG compliant", "will App Review accept this UI", porting an iPhone app to iPad, Mac or Watch, supporting the foldable iPhone, and any Apple-platform UI review, even when the HIG is not mentioned. Not for web pages or web apps (use apple-hig-web), Android, or Flutter and React Native styling.
+license: MIT
 ---
 
 # Apple HIG for native apps
@@ -80,7 +81,7 @@ python3 scripts/hig_page.py --grep "scroll edge"  # which pages mention a phrase
 
 Use `--changes` when you suspect guidance has moved since this skill was written. The HIG is revised several times a year.
 
-The HIG says what to build, not how. API names quoted in the references come from the HIG itself; before writing code against a new API (anything introduced with iOS 26 or 27), confirm its name and availability in the SDK, because the HIG does not give minimum versions. Searching the SDK's Swift interface is the quick way: `grep -rh -B3 "struct ArrangementView" "$(xcode-select -p)"/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/System/Library/Frameworks/SwiftUI*.framework/Modules/*.swiftmodule/arm64e-apple-ios.swiftinterface` shows the declaration and its `@available` line. If these skills are installed, hand the implementation detail to them: `liquid-glass-modernization` for adopting Liquid Glass in an existing app, `app-resizability` for removing device and orientation assumptions, `swiftui-specialist` and `swiftui-whats-new-27` for SwiftUI APIs.
+The HIG says what to build, not how. API names quoted in the references come from the HIG itself; before writing code against a new API (anything introduced with iOS 26 or 27), confirm its name and availability in the SDK, because the HIG does not give minimum versions. Searching the SDK's Swift interface is the quick way: `grep -rh -B3 "struct ArrangementView" "$(xcode-select -p)"/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/System/Library/Frameworks/SwiftUI*.framework/Modules/*.swiftmodule/arm64e-apple-ios.swiftinterface` shows the declaration and its `@available` line. If these skills are installed, hand the implementation detail to them: `apple-liquid-glass` for adopting Liquid Glass in an existing app, `app-resizability` for removing device and orientation assumptions, `swiftui-specialist` and `swiftui-whats-new-27` for SwiftUI APIs.
 
 ## Designing for several platforms at once
 

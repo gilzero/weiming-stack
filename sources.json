@@ -19,7 +19,7 @@
     "revision": "0365c88bb9fb42df8e5cc7cca3324187b7adb38e",
     "path": "skills/apple-mr"
   },
-  "visionos-specialist": {
+  "apple-visionos": {
     "repository": "gilzero/apple-visionos-skills",
     "revision": "9efb719abf3c19df8d7f845993124703ec47f2aa",
     "path": "skills/visionos-specialist"
@@ -34,7 +34,7 @@
     "revision": "1c5394a8193d0294da943184fdd33be351dfe345",
     "path": "."
   },
-  "liquid-glass-modernization": {
+  "apple-liquid-glass": {
     "repository": "gilzero/liquid-glass-modernization",
     "revision": "af82fde5d98f83c944d7691def044aed720e736c",
     "path": "."
@@ -44,7 +44,7 @@
     "revision": "20a8f3cab4a31f86ec2375cfbf2df36e2e72fa90",
     "path": "."
   },
-  "weixin-game": {
+  "wechat-minigame": {
     "repository": "gilzero/weixin-game-skill",
     "revision": "8e6b36cc9c8e9b2ebbd70156ed9adccd6b64fd3e",
     "path": "skills/weixin-game"

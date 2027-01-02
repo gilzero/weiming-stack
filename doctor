@@ -4,38 +4,42 @@
 set -euo pipefail
 unset CDPATH
 root=$(cd -P -- "$(dirname -- "$0")" && pwd)
+fail() { printf 'weiming-stack: %s\n' "$1" >&2; exit "${2:-1}"; }
 scope=()
 bundle=false
+project_scoped=false
 while (( $# )); do
   case "$1" in
     --bundle) bundle=true ;;
     --host|--project)
-      [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
+      [[ $# -ge 2 && -n $2 && $2 != --* ]] || fail "Missing value for $1" 2
+      if [[ $1 == --project ]]; then project_scoped=true; fi
       scope+=("$1" "$2"); shift ;;
     --help|-h) echo "Usage: ./doctor [--host codex|claude|both] [--project DIR] [--bundle]"; exit 0 ;;
-    *) echo "Unknown doctor option $1" >&2; exit 2 ;;
+    *) fail "Unknown doctor option $1" 2 ;;
   esac
   shift
 done
 (
   cd "$root"
   for entry in setup upgrade doctor; do
-    [[ -x $entry ]] || { echo "Missing executable $entry" >&2; exit 1; }
+    [[ -x $entry ]] || fail "Missing executable $entry"
     bash -n "$entry"
   done
   shasum -a 256 --check --status SHA256SUMS || {
-    echo "Changed or missing bundle files" >&2
+    echo "weiming-stack: Changed or missing bundle files" >&2
     shasum -a 256 --check SHA256SUMS | grep -v ': OK$' >&2
     exit 1
   }
   catalog=$(./setup --list)
   for skill in $catalog; do
-    grep -Fqx "skills/$skill/SKILL.md" <(cut -c67- SHA256SUMS) ||
-      { echo "Unregistered skill $skill" >&2; exit 1; }
+    grep -Fqx "skills/$skill/SKILL.md" <(awk '{print $2}' SHA256SUMS) ||
+      fail "Unregistered skill $skill"
   done
   echo "Verified $(echo "$catalog" | awk 'END {print NR}') skills and bundled resources"
 )
 if [[ $bundle == true ]]; then exit 0; fi
+rc=0
 status=$("$root/setup" --status ${scope[@]+"${scope[@]}"})
 printf '%s\n' "$status" | awk '
   { total[$1]++ }
@@ -47,13 +51,14 @@ printf '%s\n' "$status" | awk '
       print "Run ./setup for missing links. Review independent installs with ./setup --adopt --dry-run."
       exit 1
     }
-  }'
-if [[ -x "$root/projects" ]]; then
+  }' || rc=$?
+if [[ $project_scoped == false && -x "$root/projects" ]]; then
   for lock in "$root"/../*/.weiming-stack.json; do
     if [[ -f $lock ]]; then
-      command -v uv >/dev/null || { echo "Install uv to check managed projects" >&2; exit 1; }
-      "$root/projects" --managed
+      command -v uv >/dev/null || fail "Install uv to check managed projects"
+      "$root/projects" --managed || rc=$?
       break
     fi
   done
 fi
+exit "$rc"

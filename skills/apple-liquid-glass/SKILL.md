@@ -1,9 +1,10 @@
 ---
-name: liquid-glass-modernization
+name: apple-liquid-glass
 description: Modernize an existing iOS, iPadOS or macOS app to Apple's native Liquid Glass design on the OS 27 SDKs, using system components instead of look-alikes. Covers SDK research, build and launch fixes, a ranked screen audit, implementation and screenshot proof. Use when asked to adopt Liquid Glass, update or redesign an app for iOS 27, iPadOS 27, macOS 27 or iPhone Duo, remove UIDesignRequiresCompatibility, replace custom bars, blurs or gradients with system toolbars and tab bars, or fix scroll edge effects, safeAreaBar, or content hidden behind bars or the keyboard. Also use when the user only says their app looks dated or broken on the new iOS. Not for glass effects in web, CSS, Android or Flutter UI, or for creating a new app from scratch.
+license: MIT
 ---
 
-# Liquid Glass modernization
+# Apple Liquid Glass
 
 Move an app to Apple's native Liquid Glass design for the OS 27 releases (iOS and iPadOS 27, and macOS 27 if the app ships there). Follow Apple's guidance and use system components, not a look-alike.
 

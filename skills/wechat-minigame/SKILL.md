@@ -1,5 +1,5 @@
 ---
-name: weixin-game
+name: wechat-minigame
 description: Build, debug, port or release WeChat mini games (微信小游戏) with game.js, game.json, wx.createCanvas or a game engine export. Covers touch and PC input, rendering, audio, subpackages, networking, sharing, leaderboards, ads, payments, privacy and performance. Includes a playable starter and WeChat documentation lookup. For WXML Mini Programs use wechat-miniprogram-native.
 license: MIT
 metadata:
@@ -86,12 +86,12 @@ doc page is available as clean Markdown by changing `.html` to `.md`, which avoi
 https://developers.weixin.qq.com/minigame/dev/api/render/canvas/wx.createCanvas.md
 ```
 
-`scripts/wx-doc.sh` wraps this. Resolve `SKILL_ROOT` to the absolute directory containing this loaded `SKILL.md`
+`scripts/wx-doc.sh` wraps this. Set `SKILL_DIR` to the absolute directory containing this loaded `SKILL.md`
 (using the host-provided skill location), not the game project or current working directory:
 
 ```bash
-sh "$SKILL_ROOT/scripts/wx-doc.sh" find 胶囊        # matches paths, titles and the capsule alias
-sh "$SKILL_ROOT/scripts/wx-doc.sh" read api/ui/menu/wx.getMenuButtonBoundingClientRect
+sh "$SKILL_DIR/scripts/wx-doc.sh" find 胶囊        # matches paths, titles and the capsule alias
+sh "$SKILL_DIR/scripts/wx-doc.sh" read api/ui/menu/wx.getMenuButtonBoundingClientRect
 ```
 
 Look it up when using an API these references do not show, when quoting a limit in a user-facing decision, and whenever

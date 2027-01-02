@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # @file: sdk_lookup.py
-# @desc: query AR APIs in installed SDK
+# @desc: inspect installed Apple SDK declarations
 """Check AR and spatial APIs against the installed Apple SDK.
 
   sdk_lookup.py [--sdk SDK] NAME [NAME ...]            declaration and availability of each name
   sdk_lookup.py [--sdk SDK] --introduced 27.0          what a release added for this SDK's platform
-  sdk_lookup.py [--sdk SDK] --deprecated [--since 26]  deprecations, with Apple's replacement note
+  sdk_lookup.py [--sdk SDK] --deprecated [--since 26]  current deprecations and replacement notes
+  sdk_lookup.py [--sdk SDK] --planned                 planned deprecations only
   sdk_lookup.py [--sdk SDK] --modules                  which AR modules this SDK ships
 
 SDK is iphoneos (default), xros or macosx. Narrow any mode with --module NAME (repeatable).
@@ -23,6 +24,7 @@ MODULES = (
     "RealityCoreRenderer", "RealityCoreTextureProcessing", "ShaderGraph", "_RealityKit_SwiftUI",
     "_RealityKit_ComputeGraph", "_ARKit_SwiftUI", "USDKit", "_USDKit_RealityKit", "RoomPlan", "QuickLook", "_QuickLook_SwiftUI",
     "SceneKit", "ModelIO", "Spatial", "SwiftUI", "SwiftUICore", "CompositorServices", "TabletopKit", "SpatialPreview",
+    "GroupActivities", "FoveatedStreaming",
 )
 # RealityKit re-exports modules that live beside the public frameworks, so `import RealityKit` reaches them.
 FRAMEWORK_DIRS = ("System/Library/Frameworks", "System/Library/SubFrameworks")
@@ -78,7 +80,8 @@ def header_files(root, modules):
 
 def shorten(text, limit=260):
     text = re.sub(r"\s+", " ", text).strip()
-    text = re.sub(r"@_[\w.:]+(?:\([^)]*\))?\s*|@preconcurrency\s*|@inlinable\s*|@export\(\w+\)\s*|@unchecked\s*", "", text)
+    text = re.sub(r"@_Concurrency(?:::|\.)", "@", text)
+    text = re.sub(r"@_[\w.:]+(?:\([^)]*\))?\s*|@inlinable\s*|@export\(\w+\)\s*", "", text)
     # Interfaces qualify every type with its module, as Module::Type or Module.Type.
     text = re.sub(r"\b[A-Za-z_]\w*::", "", text)
     text = re.sub(r"\b(?:RealityFoundation|RealityKit|SwiftUICore|SwiftUI|Swift|Foundation|_Concurrency)\.", "", text)
@@ -101,7 +104,7 @@ def walk_swift(interface):
         if remainder.startswith("@") and not re.search(SWIFT_DECLARATION + r"|\b(?:extension|init|subscript)\b", remainder):
             continue
         inherited = [item for scope in scopes for item in scope["availability"]]
-        owner = next((scope["name"] for scope in reversed(scopes) if scope["name"]), "")
+        owner = ".".join(scope["name"] for scope in scopes if scope["name"])
         yield remainder, list(pending), inherited, owner
         opens, closes = remainder.count("{"), remainder.count("}")
         for index in range(max(0, opens - closes)):
@@ -241,7 +244,7 @@ def lookup(root, modules, names, platform, limit=MAX_RESULTS):
     for module, interface in swift_interfaces(root, modules):
         for remainder, own, inherited, owner in walk_swift(interface):
             for name, (scope, key) in queries.items():
-                if scope and owner != scope:
+                if scope and owner != scope and not owner.endswith("." + scope):
                     continue
                 if patterns[key].search(remainder) or ((key == "init" or "(" in key) and swift_call_matches(remainder, key)):
                     found[name].append((module, owner, shorten(remainder), relevant(own, platform), relevant(inherited, platform)))
@@ -317,8 +320,14 @@ def version_tuple(text):
     return tuple(int(part) for part in text.split(".") if part.isdigit())
 
 
-def list_deprecated(root, modules, platform, since, limit):
+def list_deprecated(root, modules, platform, since, limit, planned=False):
     floor = version_tuple(since) if since else ()
+    label = "planned deprecations" if planned else "deprecated"
+
+    def include(version):
+        number = version_tuple(version) if version else ()
+        return number >= floor and (number >= (100000,)) == planned
+
     swift_pattern = re.compile(rf"@available\(\s*(?:{platform}|anyAppleOS|\*)\s*,(?P<body>.*deprecated.*)\)$")
     header_pattern = re.compile(rf"API_DEPRECATED\w*\((?P<body>.*\b{HEADER_PLATFORM[platform]}\([\d.]+,\s*(?P<version>[\d.]+)\).*)\)$")
     for module, interface in swift_interfaces(root, modules):
@@ -330,26 +339,26 @@ def list_deprecated(root, modules, platform, since, limit):
                     continue
                 version = re.search(r"deprecated:\s*([\d.]+)", match.group("body"))
                 # Apple marks planned deprecations with a placeholder version of 100000.
-                if floor and (not version or version_tuple(version.group(1)) < floor):
+                if not include(version.group(1) if version else None):
                     continue
                 note = re.search(r"(?:message|renamed):\s*\"([^\"]*)\"", match.group("body"))
                 declaration = shorten(remainder.rstrip("{").strip(), 140)
                 if INTERNAL_NAME.search(declaration):
                     continue
                 rows.append(f"[{version.group(1) if version else 'any'}] {owner + ' › ' if owner else ''}{declaration}  →  {note.group(1) if note else 'no note'}")
-        report(f"{module} (Swift), deprecated on {platform}", list(dict.fromkeys(rows)), limit)
+        report(f"{module} (Swift), {label} on {platform}", list(dict.fromkeys(rows)), limit)
     by_module = {}
     for module, header in header_files(root, modules):
         for index, owner, stripped, own, _, _ in walk_headers(header):
             for item in own:
                 match = header_pattern.match(item)
-                if not match or (floor and version_tuple(match.group("version")) < floor):
+                if not match or not include(match.group("version")):
                     continue
                 note = re.search(r"\"([^\"]*)\"", match.group("body"))
                 by_module.setdefault(module, []).append(
                     f"[{match.group('version')}] {header.name}:{index + 1}  {owner + ' › ' if owner else ''}{shorten(stripped, 110)}  →  {note.group(1) if note else 'no note'}")
     for module, rows in by_module.items():
-        report(f"{module} (headers), deprecated on {platform}", list(dict.fromkeys(rows)), limit)
+        report(f"{module} (headers), {label} on {platform}", list(dict.fromkeys(rows)), limit)
 
 
 def report(title, rows, limit):
@@ -375,7 +384,9 @@ def main():
     parser.add_argument("--sdk", default="iphoneos", choices=sorted(PLATFORM), help="SDK to search (default: iphoneos)")
     parser.add_argument("--module", action="append", metavar="NAME", help="limit to this module; repeatable")
     parser.add_argument("--introduced", metavar="VERSION", help="list declarations this platform gained in VERSION, e.g. 27.0")
-    parser.add_argument("--deprecated", action="store_true", help="list deprecations for this platform")
+    deprecations = parser.add_mutually_exclusive_group()
+    deprecations.add_argument("--deprecated", action="store_true", help="list current deprecations for this platform")
+    deprecations.add_argument("--planned", action="store_true", help="list only SDK placeholder deprecations")
     parser.add_argument("--since", metavar="VERSION", help="with --deprecated, only those deprecated in VERSION or later")
     parser.add_argument("--modules", action="store_true", help="list the AR modules present in this SDK")
     parser.add_argument("--limit", type=int, help="rows per module in lists (60), or per lookup (12)")
@@ -394,8 +405,8 @@ def main():
     if arguments.introduced:
         list_introduced(root, modules, platform, arguments.introduced, arguments.limit or 60)
         return 0
-    if arguments.deprecated:
-        list_deprecated(root, modules, platform, arguments.since, arguments.limit or 60)
+    if arguments.deprecated or arguments.planned:
+        list_deprecated(root, modules, platform, arguments.since, arguments.limit or 60, arguments.planned)
         return 0
     if not arguments.names:
         parser.error("give at least one NAME, or one of --introduced, --deprecated, --modules")

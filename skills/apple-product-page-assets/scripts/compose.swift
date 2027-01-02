@@ -22,7 +22,7 @@ struct Theme: Decodable {
   let margin, cornerRadius, titleScale: CGFloat?
   let shadow: Bool?
 }
-func color(_ value: String?, fallback: NSColor) throws -> NSColor {
+func parseHexColor(_ value: String?, fallback: NSColor) throws -> NSColor {
   guard let value else { return fallback }
   guard value.count == 7, value.first == "#", let rgb = UInt32(value.dropFirst(), radix: 16) else {
     throw Issue("Colors must use #RRGGBB")
@@ -37,7 +37,7 @@ struct Issue: LocalizedError {
 }
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
 let manager = FileManager.default
-func read(_ url: URL) throws -> CGImage {
+func decodeImage(at url: URL) throws -> CGImage {
   guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
     let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
   else {
@@ -45,7 +45,7 @@ func read(_ url: URL) throws -> CGImage {
   }
   return image
 }
-func canvas(_ width: Int, _ height: Int) throws -> CGContext {
+func createCanvas(_ width: Int, _ height: Int) throws -> CGContext {
   guard (1...16384).contains(width), (1...16384).contains(height),
     width * height <= 48_000_000,
     let ctx = CGContext(
@@ -57,7 +57,7 @@ func canvas(_ width: Int, _ height: Int) throws -> CGContext {
   ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
   return ctx
 }
-func write(_ ctx: CGContext, to url: URL, type: UTType) throws {
+func exportCanvas(_ ctx: CGContext, to url: URL, type: UTType) throws {
   let data = NSMutableData()
   guard let dest = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil),
     let image = ctx.makeImage()
@@ -90,11 +90,11 @@ func render(
   else {
     throw Issue("Use a title, a PNG destination and either both canvas dimensions or neither")
   }
-  let ctx = try canvas(frame.width ?? shot.width, frame.height ?? shot.height)
+  let ctx = try createCanvas(frame.width ?? shot.width, frame.height ?? shot.height)
   let w = CGFloat(ctx.width)
   let h = CGFloat(ctx.height)
   if let hex = theme?.backgroundColor {
-    ctx.setFillColor(try color(hex, fallback: .black).cgColor)
+    ctx.setFillColor(try parseHexColor(hex, fallback: .black).cgColor)
     ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
   }
   if let background {
@@ -142,31 +142,31 @@ func render(
   ctx.restoreGState()
 
   if full {
-    try write(ctx, to: file, type: .png)
+    try exportCanvas(ctx, to: file, type: .png)
     return
   }
   let accent = frame.accent ?? ""
   let wrap = (side || phone) && !accent.isEmpty
-  let primary = try color(theme?.titleColor, fallback: .white)
-  let ice = try color(
+  let titleTextColor = try parseHexColor(theme?.titleColor, fallback: .white)
+  let accentTextColor = try parseHexColor(
     theme?.accentColor, fallback: NSColor(srgbRed: 0.54, green: 0.85, blue: 1, alpha: 1))
   if let font = theme?.fontName, NSFont(name: font, size: 16) == nil {
     throw Issue("Unknown font: \(font)")
   }
   func lines(_ size: CGFloat) -> [NSAttributedString] {
-    func words(_ s: String, _ color: NSColor) -> NSAttributedString {
+    func styledWords(_ text: String, _ textColor: NSColor) -> NSAttributedString {
       NSAttributedString(
-        string: s,
+        string: text,
         attributes: [
           .font: theme?.fontName.flatMap { NSFont(name: $0, size: size) }
             ?? NSFont.systemFont(ofSize: size, weight: .bold),
-          .foregroundColor: color, .kern: -0.022 * size,
+          .foregroundColor: textColor, .kern: -0.022 * size,
         ])
     }
-    let a = NSMutableAttributedString(attributedString: words(title, primary))
-    if wrap { return [a, words(accent, ice)] }
-    if !accent.isEmpty { a.append(words(" " + accent, ice)) }
-    return [a]
+    let captionLine = NSMutableAttributedString(attributedString: styledWords(title, titleTextColor))
+    if wrap { return [captionLine, styledWords(accent, accentTextColor)] }
+    if !accent.isEmpty { captionLine.append(styledWords(" " + accent, accentTextColor)) }
+    return [captionLine]
   }
   let base = (side ? min(w * 0.053, h * 0.1) : min(w * 0.095, top * (wrap ? 0.29 : 0.55))) * scale
   let measure = lines(base).map { $0.size().width }.max() ?? w
@@ -183,7 +183,7 @@ func render(
     let x = side ? w * 0.045 : (w - line.size().width) / 2
     line.draw(at: CGPoint(x: x, y: y - line.size().height / 2))
   }
-  try write(ctx, to: file, type: .png)
+  try exportCanvas(ctx, to: file, type: .png)
 }
 func run() throws {
   guard CommandLine.arguments.count == 2 else {
@@ -191,17 +191,17 @@ func run() throws {
   }
   let url = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
   let plan = try JSONDecoder().decode(Plan.self, from: Data(contentsOf: url))
-  func path(_ s: String) -> URL {
-    URL(fileURLWithPath: s, relativeTo: url.deletingLastPathComponent()).standardizedFileURL
+  func resolvePlanPath(_ relativePath: String) -> URL {
+    URL(fileURLWithPath: relativePath, relativeTo: url.deletingLastPathComponent()).standardizedFileURL
   }
-  let background = try plan.background.map { try read(path($0)) }
+  let background = try plan.background.map { try decodeImage(at: resolvePlanPath($0)) }
   let images = plan.files.filter { $0.type != "APP_PREVIEW" }
-  var targets = images.filter { $0.source != nil }.map { path($0.path) }
+  var targets = images.filter { $0.source != nil }.map { resolvePlanPath($0.path) }
   if let gallery = plan.gallery {
-    guard !images.isEmpty, ["jpg", "jpeg"].contains(path(gallery).pathExtension.lowercased()) else {
+    guard !images.isEmpty, ["jpg", "jpeg"].contains(resolvePlanPath(gallery).pathExtension.lowercased()) else {
       throw Issue("A gallery needs still images and a JPEG destination")
     }
-    targets.append(path(gallery))
+    targets.append(resolvePlanPath(gallery))
   }
   guard !targets.isEmpty, Set(targets).count == targets.count else {
     throw Issue("Missing or repeated output path")
@@ -216,8 +216,8 @@ func run() throws {
     }
     try autoreleasepool {
       try render(
-        read(path(source)), frame, background, theme: plan.theme, mac: plan.platform == "MAC_OS",
-        to: path(frame.path))
+        decodeImage(at: resolvePlanPath(source)), frame, background, theme: plan.theme, mac: plan.platform == "MAC_OS",
+        to: resolvePlanPath(frame.path))
     }
   }
   if let gallery = plan.gallery {
@@ -225,10 +225,10 @@ func run() throws {
     let rows = (images.count + columns - 1) / columns
     let cellWidth = plan.platform == "MAC_OS" ? 900 : 540
     let cellHeight = plan.platform == "MAC_OS" ? 560 : 850
-    let ctx = try canvas(columns * cellWidth, rows * cellHeight)
+    let ctx = try createCanvas(columns * cellWidth, rows * cellHeight)
     for (i, frame) in images.enumerated() {
       try autoreleasepool {
-        let image = try read(path(frame.path))
+        let image = try decodeImage(at: resolvePlanPath(frame.path))
         let tile = CGRect(
           x: (i % columns) * cellWidth, y: (rows - 1 - i / columns) * cellHeight,
           width: cellWidth, height: cellHeight
@@ -236,7 +236,7 @@ func run() throws {
         ctx.draw(image, in: fit(image, in: tile))
       }
     }
-    try write(ctx, to: path(gallery), type: .jpeg)
+    try exportCanvas(ctx, to: resolvePlanPath(gallery), type: .jpeg)
   }
 }
 do { try run() } catch {

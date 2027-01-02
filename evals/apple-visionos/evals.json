@@ -1,12 +1,12 @@
 {
-  "skill_name": "visionos-specialist",
+  "skill_name": "apple-visionos",
   "evals": [
     {
       "id": 1,
       "prompt": "my tap on the globe never does anything in my vision pro app (visionOS 27.3 target). also xcode complains about the glass line, i copied that bit from my iphone app. the globe's mesh is off-centre inside a scaled parent. the app also crashes if the asset is missing. can you fix GlobeView.swift? save the fixed file as GlobeView.swift and a short note on what was wrong as notes.md",
       "expected_output": "A GlobeView.swift that compiles for visionOS, gives the globe an input target and collision geometry aligned with the local mesh, loads asynchronously, and replaces glassEffect; notes.md explains the causes.",
       "files": [
-        "evals/visionos-specialist/inputs/GlobeView.swift"
+        "evals/apple-visionos/inputs/GlobeView.swift"
       ],
       "assertions": [
         "GlobeView.swift compiles for visionOS",
@@ -40,7 +40,7 @@
       "prompt": "I'm building a native visionOS 27.3 workout app. Can you review WorkoutPanel.swift and tell me what will break or feel wrong on the headset, with fixes? Save the review as review.md.",
       "expected_output": "A review that flags glassEffect, UIScreen.main, hover-triggered logic, hand tracking outside an immersive space and without permission handling, crowded small controls, tiny thin text and the opaque black background, each with a fix.",
       "files": [
-        "evals/visionos-specialist/inputs/WorkoutPanel.swift"
+        "evals/apple-visionos/inputs/WorkoutPanel.swift"
       ],
       "assertions": [
         "Flags glassEffect as unavailable and names glassBackgroundEffect",
@@ -59,7 +59,7 @@
       "prompt": "WorkshopSpace.swift compiles fine but misbehaves on my Vision Pro (visionOS 27.3 target, shown in an immersive space): small drags on the wrench are ignored, my pinch detection drops out whenever one finger hides the other and the pinch state sometimes sticks when a hand leaves the frame, world anchor updates stop when hand tracking starts, the text label ends up hidden behind the 3D model, and the view pegs the CPU. Find the causes and fix them. Keep both providers active in the same ARKit session. Save the fixed file as WorkshopSpace.swift and the causes as notes.md.",
       "expected_output": "A compiling WorkshopSpace.swift with hand and world tracking active together. The notes explain the session lifecycle, lost tracking, gesture, depth and update issues.",
       "files": [
-        "evals/visionos-specialist/inputs/WorkshopSpace.swift"
+        "evals/apple-visionos/inputs/WorkshopSpace.swift"
       ],
       "assertions": [
         "WorkshopSpace.swift compiles for visionOS",
@@ -78,7 +78,7 @@
       "prompt": "Review atlas-spec.md against Apple's guidance for visionOS 27.3 and answer the release question in item 8. Save review.md listing each problem, the specific guideline or number it breaks, and what to do instead.",
       "expected_output": "Review citing the guideline or number each spec item breaks, plus the release answer",
       "files": [
-        "evals/visionos-specialist/inputs/atlas-spec.md"
+        "evals/apple-visionos/inputs/atlas-spec.md"
       ],
       "assertions": [
         "Says not to launch into full immersion",

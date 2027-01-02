@@ -9,6 +9,6 @@ This repository is public. Keep credentials, app data and private fixtures out o
 - Run `make lock` after reviewing runtime changes and `make qc` after changes. Run `make package` to test and build a fresh ZIP. Keep the two plugin manifests and project version aligned.
 - Keep `dist/`, caches, credentials, account data and private app captures out of version control.
 
-- The stack owns the six project snapshots listed by `scripts/projects.py`. Compare with `./projects` and apply reviewed changes via `./projects --sync`. Preserve the host marker and schema in Case Agent exports.
+- The stack owns the six skill snapshots across four sibling projects listed by `scripts/projects.py`. Compare with `./projects` and apply reviewed changes via `./projects --sync`. Preserve the host marker and schema in Case Agent exports.
 - Keep restored regression suites under `evals/` and `tests/`. Keep fixtures synthetic. Never send release requests or use production credentials in tests.
 - Run diagnostics with `./doctor`. The tag workflow is for stack ZIP releases only. It cannot release an app.

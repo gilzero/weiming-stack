@@ -7,6 +7,7 @@ Usage: usdz_report.py FILE.usdz [FILE.usdz ...] [--json] [--skip-geometry]
 
 Reads only. Uses the usdchecker and usdcat tools that ship with macOS; a section whose tool is
 missing says so instead of failing. --skip-geometry avoids flattening very large scenes.
+The polygon estimate is null with a reason for instancing or varying topology.
 Exit status: 0 when every file was read, 1 if usdchecker failed a file, 2 on a usage error.
 """
 import argparse
@@ -22,7 +23,7 @@ from pathlib import Path
 
 TEXTURE_SUFFIXES = {".png", ".jpg", ".jpeg", ".exr", ".heic", ".ktx", ".ktx2", ".avif"}
 LAYER_SUFFIXES = {".usdc", ".usda", ".usd"}
-FACE_COUNTS = re.compile(r"\bint\[\]\s+faceVertexCounts\s*=\s*\[([^\]]*)\]")
+FACE_COUNTS = re.compile(r"\bint\[\]\s+faceVertexCounts(\.timeSamples)?\s*=\s*(\[[^\]]*\]|\{[^}]*\})")
 
 
 def image_size(data, suffix):
@@ -80,6 +81,29 @@ def run_tool(name, arguments, timeout=180):
     return result, None
 
 
+def triangle_estimate(text, meshes):
+    # Flattening preserves prototype references. Counting their definitions once would understate the cost.
+    if re.search(r'\binstanceable\s*=\s*true|\bdef PointInstancer\b|\bover "Flattened_Prototype_', text):
+        return None, "instances require an expanded scene count"
+    total = 0
+    measured = 0
+    for match in FACE_COUNTS.finditer(text):
+        samples = re.findall(r"\[([^\]]*)\]", match[2])
+        counts = set()
+        for sample in samples:
+            faces = [value.strip() for value in sample.split(",") if value.strip()]
+            if any(not value.isdecimal() for value in faces):
+                return None, "unrecognized face counts"
+            counts.add(sum(max(0, int(value) - 2) for value in faces))
+        if len(counts) != 1 or (match[1] and re.search(r"\bNone\b", match[2])):
+            return None, "triangle count varies over time or has missing samples"
+        total += counts.pop()
+        measured += 1
+    if measured != meshes:
+        return None, "could not identify one face count attribute per mesh"
+    return total, None
+
+
 def geometry(path):
     result, problem = run_tool("usdcat", ["--flatten", str(path)])
     if problem:
@@ -87,10 +111,8 @@ def geometry(path):
     if result.returncode != 0:
         return {"unavailable": result.stderr.strip()[:300] or "usdcat could not read the file"}
     text = result.stdout
-    triangles = 0
-    for match in FACE_COUNTS.finditer(text):
-        # A face with n vertices renders as n - 2 triangles.
-        triangles += sum(max(0, int(count) - 2) for count in match.group(1).split(",") if count.strip().isdigit())
+    meshes = len(re.findall(r"^\s*def Mesh\b", text, re.MULTILINE))
+    triangles, reason = triangle_estimate(text, meshes)
 
     def setting(pattern):
         found = re.search(pattern, text)
@@ -98,8 +120,9 @@ def geometry(path):
 
     number = r"([-+]?(?:\d+\.?\d*|\.\d+)(?:[Ee][-+]?\d+)?)"
     return {
-        "meshes": len(re.findall(r"^\s*def Mesh\b", text, re.MULTILINE)),
+        "meshes": meshes,
         "triangles": triangles,
+        "trianglesUnavailable": reason,
         "materials": len(re.findall(r"^\s*def Material\b", text, re.MULTILINE)),
         "skeletons": len(re.findall(r"^\s*def Skeleton\b", text, re.MULTILINE)),
         "animations": len(re.findall(r"^\s*def SkelAnimation\b", text, re.MULTILINE)),
@@ -151,7 +174,9 @@ def print_report(item):
     if "unavailable" in shape:
         print(f"   geometry: not measured ({shape['unavailable']})")
     else:
-        print(f"   geometry: {shape['triangles']:,} triangles in {shape['meshes']} meshes, {shape['materials']} materials, "
+        count = (f"triangles unavailable ({shape['trianglesUnavailable']})" if shape["triangles"] is None
+                 else f"{shape['triangles']:,} estimated triangles")
+        print(f"   geometry: {count}, {shape['meshes']} mesh definitions, {shape['materials']} materials, "
               f"{shape['skeletons']} skeletons, {shape['animations']} skeletal animations")
         duration = ""
         start = float(shape["startTimeCode"] or 0)

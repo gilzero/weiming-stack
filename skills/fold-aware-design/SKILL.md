@@ -1,6 +1,7 @@
 ---
 name: fold-aware-design
 description: Design, build, or review foldable interfaces on iOS, Android, HarmonyOS (ArkUI), the web and WeChat Mini Programs (微信小程序). Use for hinge-aware layouts, book and tabletop postures, wide folds, trifolds, cover screens and state during folding or multi-window changes. Covers iPhone Duo, Pixel Fold, Galaxy Z Fold and Flip, Huawei, Xiaomi, vivo, HONOR and OPPO.
+license: MIT
 ---
 
 # Fold-aware design
@@ -30,7 +31,7 @@ Most apps need layers 1 and 2 everywhere, and layer 3 on one to three screens. N
    - WeChat Mini Programs on any host → [WeChat](references/wechat.md). For embedded web content, also check the web layout inside its own viewport.
    - Websites, PWAs → [Web](references/web.md)
    - Flutter, React Native → use the method here, plus the native reference for what each platform expects
-4. **When reviewing existing code**, run `python3 "<skill-dir>/scripts/audit_fold.py" <source-dir>` with the directory containing this SKILL.md. Use `--json` for machine output or `--fail-on high` for CI. Inspect each match in context. A clean scan still needs a manual review.
+4. **When reviewing existing code**, set `SKILL_DIR` to the directory containing this `SKILL.md` and run `python3 "$SKILL_DIR/scripts/audit_fold.py" <source-dir>`. Use `--json` for machine output or `--fail-on high` for CI. Inspect each match in context. A clean scan still needs a manual review.
 5. **Stay in the requested mode.** For each important task, start an action, change posture mid-action, then finish or cancel it. Use [interaction testing](references/interaction-testing.md) to choose a relevant case. For a spec, describe the expected result. For a review or implementation, report what you could verify.
 
 ## What job does the fold do here?

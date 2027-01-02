@@ -76,7 +76,14 @@ extension Example::Entity {
         self.assertIn("func stop(", self.lookup("Entity.stop(pauseARSession:)"))
 
     def test_no_guesses_from_wrong_owner_or_deprecation_note(self):
-        result = self.lookup("Other.init()", "Entity.init(named:)", "Entity.stop()", "better", "doesNotExist", status=1)
+        result = self.lookup(
+            "Other.init()",
+            "Entity.init(named:)",
+            "Entity.stop()",
+            "better",
+            "doesNotExist",
+            status=1,
+        )
         self.assertEqual(result.count("inconclusive"), 5)
 
     def test_version_queries(self):

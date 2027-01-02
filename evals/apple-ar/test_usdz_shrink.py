@@ -91,7 +91,9 @@ class ShrinkTests(unittest.TestCase):
                 self.assertEqual(self.destination.read_bytes(), b"previous")
 
     def test_missing_asset_stops_before_composition(self):
-        with patch.object(shrink, "run", return_value="asset inputs:file = @../missing.png@") as tool:
+        with patch.object(
+            shrink, "run", return_value="asset inputs:file = @../missing.png@"
+        ) as tool:
             with self.assertRaisesRegex(shrink.ShrinkError, "external or missing"):
                 self.convert()
             self.assertEqual(tool.call_count, 1)
@@ -140,13 +142,19 @@ class ShrinkTests(unittest.TestCase):
 
         with (
             patch.object(shrink, "run", side_effect=tool),
-            patch.object(shrink, "texture_bindings", side_effect=[{("A",): self.source}, {("A",): self.destination}]),
+            patch.object(
+                shrink,
+                "texture_bindings",
+                side_effect=[{("A",): self.source}, {("A",): self.destination}],
+            ),
             self.assertRaisesRegex(shrink.ValidationError, "bindings"),
         ):
             self.convert()
         self.assertEqual(self.destination.read_bytes(), b"previous")
 
-    @unittest.skipUnless(all(shutil.which(tool) for tool in shrink.REQUIRED_TOOLS), "needs Apple USD tools")
+    @unittest.skipUnless(
+        all(shutil.which(tool) for tool in shrink.REQUIRED_TOOLS), "needs Apple USD tools"
+    )
     def test_apple_tools_preserve_distinct_shader_inputs(self):
         (self.work / "sample.png").write_bytes(
             base64.b64decode(

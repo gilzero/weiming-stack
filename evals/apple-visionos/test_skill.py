@@ -3,13 +3,13 @@
 import json
 import os
 import re
-import subprocess
 import shutil
+import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from grade import (
+from visionos_grade import (
     GRADERS,
     TYPECHECK,
     check_answer_code,
@@ -44,9 +44,7 @@ class SkillTests(unittest.TestCase):
             root = Path(scratch) / "Test SDK"
             frameworks = root / "System/Library/Frameworks"
             frameworks.mkdir(parents=True)
-            (frameworks / "arm64-apple-xros.swiftinterface").write_text(
-                "public struct Probe {}\n"
-            )
+            (frameworks / "arm64-apple-xros.swiftinterface").write_text("public struct Probe {}\n")
             xcrun = Path(scratch) / "xcrun"
             xcrun.write_text("""#!/bin/bash
 [[ "$1 $2" == "--sdk xros" ]] || exit 2
@@ -88,19 +86,13 @@ esac
             ):
                 with self.subTest(version=version):
                     selected = {**env, "VERSION": version}
-                    output = subprocess.check_output(
-                        [TYPECHECK, source], env=selected, text=True
-                    )
-                    self.assertIn(
-                        f"visionOS SDK {version}, deployment target {TARGET}", output
-                    )
+                    output = subprocess.check_output([TYPECHECK, source], env=selected, text=True)
+                    self.assertIn(f"visionOS SDK {version}, deployment target {TARGET}", output)
                     self.assertIn(f"-target\narm64-apple-xros{TARGET}\n", output)
                     self.assertIn(f"-sdk\n{root}\n", output)
                     self.assertIn(
                         "struct Probe",
-                        subprocess.check_output(
-                            [LOOKUP, "struct Probe"], env=selected, text=True
-                        ),
+                        subprocess.check_output([LOOKUP, "struct Probe"], env=selected, text=True),
                     )
 
     @unittest.skipUnless(shutil.which("xcrun"), "requires visionOS SDK")
@@ -163,9 +155,7 @@ func makeSource(_ device: any GCDevice) async throws {
 }
 """
             )
-            result = subprocess.run(
-                [TYPECHECK, file], check=False, capture_output=True, text=True
-            )
+            result = subprocess.run([TYPECHECK, file], check=False, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("risks causing data races", result.stderr)
 
@@ -179,9 +169,7 @@ func makeSource(_ device: any GCDevice) async throws {
             text=True,
         )
         matches = output.split("\n[")
-        nested = next(
-            item for item in matches if "highFrameRateTrackingEnabled" in item
-        )
+        nested = next(item for item in matches if "highFrameRateTrackingEnabled" in item)
         self.assertRegex(
             nested, r"(?s)struct ReferenceObject.*struct Configuration.*visionOS 27\.0"
         )
@@ -210,14 +198,10 @@ func makeSource(_ device: any GCDevice) async throws {
         code = (EVALS / "inputs/WorkshopSpace.swift").read_text()
         self.assertFalse(check_provider_set(code)[0])
         self.assertFalse(check_provider_set("")[0])
-        self.assertFalse(
-            check_provider_set(code.replace("run([hands])", "run([world])"))[0]
-        )
+        self.assertFalse(check_provider_set(code.replace("run([hands])", "run([world])"))[0])
         fixed = code.replace("run([hands])", "run([hands, world])")
         self.assertTrue(check_provider_set(fixed)[0])
-        self.assertFalse(
-            check_provider_set(fixed + "\ntry await arSession.run([hands])")[0]
-        )
+        self.assertFalse(check_provider_set(fixed + "\ntry await arSession.run([hands])")[0])
 
     @unittest.skipUnless(shutil.which("xcrun"), "requires visionOS SDK")
     def test_missing_or_invalid_swift_answers(self) -> None:

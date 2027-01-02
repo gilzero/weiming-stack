@@ -22,7 +22,7 @@ HELP
 fail() { printf 'weiming-stack: %s\n' "$*" >&2; exit 1; }
 
 unset CDPATH
-stack=$(cd -P -- "$(dirname -- "$0")" && pwd)
+root=$(cd -P -- "$(dirname -- "$0")" && pwd)
 host=both
 mode=install
 project=
@@ -44,17 +44,23 @@ while (( $# )); do
 done
 
 case "$host" in
-  codex|claude) hosts=("$host") ;;
+  codex|agents) hosts=(codex) ;;
+  claude) hosts=(claude) ;;
   both) hosts=(codex claude) ;;
   *) fail "Unknown host $host" ;;
 esac
 
-skills=("$stack"/skills/*)
+has_skill_name() {
+  awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {exit} fm {print}' "$1" |
+    grep -Fqx "name: $2"
+}
+
+skills=("$root"/skills/*)
 for source in "${skills[@]}"; do
   name=${source##*/}
   [[ $name =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && ! -L $source && -f "$source/SKILL.md" ]] ||
     fail "Invalid skill directory $source"
-  grep -Fqx "name: $name" "$source/SKILL.md" || fail "Skill name mismatch in $source"
+  has_skill_name "$source/SKILL.md" "$name" || fail "Skill name mismatch in $source"
 done
 if [[ $mode == list ]]; then
   printf '%s\n' "${skills[@]##*/}"
@@ -89,7 +95,7 @@ process_skill() {
     uninstall:*) action=skip ;;
     *:linked) action=linked ;;
     adopt:independent)
-      [[ -f $target/SKILL.md ]] && grep -Fqx "name: $name" "$target/SKILL.md" ||
+      [[ -f $target/SKILL.md ]] && has_skill_name "$target/SKILL.md" "$name" ||
         fail "Refusing to move an unrecognized installation at $target"
       [[ ! -L $base/.weiming-stack-backups ]] || fail "Unsafe backup directory in $base"
       ! present "$slot" || fail "Backup already exists at $slot"
@@ -127,6 +133,43 @@ process_skill() {
   esac
 }
 
+process_retired_links() {
+  [[ -d "$base/skills" ]] || return 0
+  local existing old_name slot action
+  for existing in "$base/skills"/*; do
+    [[ -L $existing ]] || continue
+    case "$(readlink "$existing")" in
+      "$root/skills/"*) ;;
+      *) continue ;;
+    esac
+    [[ ! -e $existing ]] || continue
+    old_name=${existing##*/}
+    slot="$base/.weiming-stack-backups/$old_name"
+    case "$mode" in
+      status) action=retired ;;
+      uninstall)
+        action=unlink
+        if present "$slot"; then
+          [[ ! -L $slot && ! -L $base/.weiming-stack-backups ]] || fail "Unsafe backup path $slot"
+          present "$slot/original" || fail "Incomplete backup in $slot"
+          action=restore
+        fi ;;
+      *) action=prune ;;
+    esac
+    if [[ $phase == plan ]]; then
+      printf '%-7s %-13s %s\n' "$agent" "$action" "$old_name"
+      continue
+    fi
+    case "$action" in
+      prune|unlink) unlink "$existing" ;;
+      restore)
+        unlink "$existing"
+        mv "$slot/original" "$existing" || fail "Could not restore $old_name. Original remains in $slot"
+        rmdir "$slot" ;;
+    esac
+  done
+}
+
 # Preflight both destinations before moving any existing skill.
 for phase in plan apply; do
   for agent in "${hosts[@]}"; do
@@ -142,6 +185,7 @@ for phase in plan apply; do
       fail "Project installation requires local directories under $project"
     fi
     for source in "${skills[@]}"; do process_skill "$source"; done
+    process_retired_links
   done
   if [[ $mode == status || $dry_run == true ]]; then break; fi
 done

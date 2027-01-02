@@ -6,128 +6,185 @@ import json
 import os
 import subprocess
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
+from scripts.bundle import ROOT, iter_skill_files, parse_skill_frontmatter
 
-ROOT = Path(__file__).resolve().parents[1]
-CONSUMERS = {
-    "case-agent": ("src/lib/server/agent/skills", ("evidence-update", "research-brief")),
-    "coffee-planet": ("skills/skills", ("specialty-coffee-atlas",)),
-    "health-game-beta": (".agents/skills", ("liquid-glass-modernization", "weixin-game")),
-    "xiangqi-weiming": (".agents/skills", ("weixin-game",)),
+
+@dataclass(frozen=True)
+class ConsumerProject:
+    skills_dir: str
+    skill_names: tuple[str, ...]
+
+
+CONSUMER_PROJECTS: dict[str, ConsumerProject] = {
+    "case-agent": ConsumerProject(
+        "src/lib/server/agent/skills", ("evidence-update", "research-brief")
+    ),
+    "coffee-planet": ConsumerProject("skills/skills", ("specialty-coffee-atlas",)),
+    "health-game-beta": ConsumerProject(
+        ".agents/skills", ("apple-liquid-glass", "wechat-minigame")
+    ),
+    "xiangqi-weiming": ConsumerProject(".agents/skills", ("wechat-minigame",)),
 }
-LOCK = ".weiming-stack.json"
+SNAPSHOT_MANIFEST_NAME = ".weiming-stack.json"
+LEGACY_WECHAT_GAME_LOCK_KEYS = ("weixin-game", "wechat-minigame")
 
 
 class SyncConflict(ValueError):
     pass
 
 
-def export(name: str) -> dict[str, bytes]:
-    directory = ROOT / "skills" / name
-    embedded = name in CONSUMERS["case-agent"][1]
-    data: dict[str, bytes] = {}
-    for file in sorted(directory.rglob("*")):
-        relative = file.relative_to(directory)
-        if file.is_symlink():
-            raise SyncConflict(f"Unexpected link {file}")
-        if not file.is_file() or "__pycache__" in relative.parts or file.name == ".DS_Store":
+def export_skill_snapshot(skill_name: str) -> dict[str, bytes]:
+    directory = ROOT / "skills" / skill_name
+    is_case_agent_skill = skill_name in CONSUMER_PROJECTS["case-agent"].skill_names
+    exported_files: dict[str, bytes] = {}
+    for file_path in iter_skill_files(directory):
+        relative = file_path.relative_to(directory)
+        if is_case_agent_skill and relative.parts[0] not in ("SKILL.md", "references"):
             continue
-        if embedded and relative.parts[0] not in ("SKILL.md", "references"):
-            continue
-        data[str(relative)] = file.read_bytes()
-    if embedded:
-        _, header, body = data["SKILL.md"].decode().split("---\n", 2)
-        meta = yaml.safe_load(header)
+        exported_files[str(relative)] = file_path.read_bytes()
+    if is_case_agent_skill:
+        meta, body = parse_skill_frontmatter(exported_files["SKILL.md"].decode())
         _, marker, instructions = body.partition("<!-- case-agent -->\n")
         if not marker or not instructions.strip():
-            raise SyncConflict(f"Missing Case Agent instructions for {name}")
-        version = meta["metadata"]["version"]
-        data["SKILL.md"] = (
-            f"---\nname: {name}\ndescription: {meta['description']}\nversion: {version}\n---\n"
-            + instructions
-        ).encode()
-    return data
+            raise SyncConflict(f"Missing Case Agent instructions for {skill_name}")
+        version = str(meta["metadata"]["version"])
+        exported_header = yaml.safe_dump(
+            {"name": skill_name, "description": meta["description"], "version": version},
+            sort_keys=False,
+            allow_unicode=True,
+            width=10000,
+        )
+        exported_files["SKILL.md"] = f"---\n{exported_header}---\n{instructions}".encode()
+    return exported_files
 
 
-def git(repo: Path, *args: str) -> str:
+def run_git(repo: Path, *args: str) -> str:
     return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
 
 
-def digest(data: bytes) -> str:
+def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def plan(repo: Path) -> dict[Path, bytes]:
-    folder, names = CONSUMERS[repo.name]
+def plan_project_updates(repo: Path, *, prune_retired: bool = False) -> dict[Path, bytes | None]:
+    consumer = CONSUMER_PROJECTS[repo.name]
     if (
         repo.is_symlink()
         or not (repo / ".git").exists()
-        or Path(git(repo, "rev-parse", "--show-toplevel")) != repo
+        or Path(run_git(repo, "rev-parse", "--show-toplevel")) != repo
     ):
         raise SyncConflict(f"Expected a standalone checkout at {repo}")
-    destination = repo / folder
+    destination = repo / consumer.skills_dir
     if destination.resolve() != destination or not destination.is_dir():
         raise SyncConflict(f"Expected local skill directory {destination}")
-    lock = repo / LOCK
-    if lock.is_symlink():
-        raise SyncConflict(f"Unexpected link {lock}")
-    previous = json.loads(lock.read_bytes())["files"] if lock.exists() else {}
+    manifest_path = repo / SNAPSHOT_MANIFEST_NAME
+    if manifest_path.is_symlink():
+        raise SyncConflict(f"Unexpected link {manifest_path}")
+    previous_hashes: dict[str, str] = (
+        json.loads(manifest_path.read_bytes())["files"] if manifest_path.exists() else {}
+    )
     desired: dict[Path, bytes] = {}
-    for name in names:
-        for relative, content in export(name).items():
-            target = destination / name / relative
+    for skill_name in consumer.skill_names:
+        for relative, content in export_skill_snapshot(skill_name).items():
+            target = destination / skill_name / relative
             if target.resolve() != target:
                 raise SyncConflict(f"Unexpected link at {target}")
             desired[target] = content
-    hashes = {str(file.relative_to(repo)): digest(content) for file, content in desired.items()}
-    obsolete = previous.keys() - hashes.keys()
-    if obsolete:
-        raise SyncConflict(
-            f"Review retired paths in {repo.name} before removing them: {sorted(obsolete)}"
-        )
-    desired[lock] = (
-        json.dumps({"source": "gilzero/weiming-stack", "files": hashes}, indent=2, sort_keys=True)
-        + "\n"
+    current_hashes = {
+        str(file_path.relative_to(repo)): sha256_hex(content)
+        for file_path, content in desired.items()
+    }
+    obsolete = sorted(previous_hashes.keys() - current_hashes.keys())
+    if obsolete and not prune_retired:
+        raise SyncConflict(f"Review retired paths in {repo.name} before removing them: {obsolete}")
+    manifest_payload = {"source": "gilzero/weiming-stack", "files": current_hashes}
+    existing_manifest = manifest_path.read_bytes() if manifest_path.exists() else None
+    manifest_indent: int | str = (
+        "\t" if existing_manifest and existing_manifest.startswith(b"{\n\t") else 2
+    )
+    desired[manifest_path] = (
+        json.dumps(manifest_payload, indent=manifest_indent, sort_keys=True) + "\n"
     ).encode()
-    if "weixin-game" in names:
-        registry = repo / "skills-lock.json"
-        if registry.is_symlink():
-            raise SyncConflict(f"Unexpected link {registry}")
-        config = json.loads(registry.read_bytes())
-        game = config["skills"].get("weixin-game")
-        if game:
-            if game["source"] != "gilzero/weixin-game-skill":
-                raise SyncConflict(f"Review the competing weixin-game source in {registry}")
-            del config["skills"]["weixin-game"]
-            desired[registry] = (json.dumps(config, indent=2, ensure_ascii=False) + "\n").encode()
-    updates = {}
-    for file, content in desired.items():
-        path = str(file.relative_to(repo))
-        old = file.read_bytes() if file.exists() else None
-        if old == content:
+    if "wechat-minigame" in consumer.skill_names:
+        registry_path = repo / "skills-lock.json"
+        if registry_path.is_symlink():
+            raise SyncConflict(f"Unexpected link {registry_path}")
+        if registry_path.exists():
+            config = json.loads(registry_path.read_bytes())
+            changed_registry = False
+            for lock_key in LEGACY_WECHAT_GAME_LOCK_KEYS:
+                game_entry = config["skills"].get(lock_key)
+                if game_entry:
+                    if game_entry["source"] != "gilzero/weixin-game-skill":
+                        raise SyncConflict(
+                            f"Review the competing {lock_key} source in {registry_path}"
+                        )
+                    del config["skills"][lock_key]
+                    changed_registry = True
+            if changed_registry:
+                desired[registry_path] = (
+                    json.dumps(config, indent=2, ensure_ascii=False) + "\n"
+                ).encode()
+    updates: dict[Path, bytes | None] = {}
+    for retired_rel in obsolete:
+        retired_path = repo / retired_rel
+        if retired_path.is_symlink() or retired_path.resolve() != retired_path:
+            raise SyncConflict(f"Unexpected link at retired path {retired_path}")
+        if retired_path.exists():
+            if sha256_hex(retired_path.read_bytes()) != previous_hashes[retired_rel]:
+                raise SyncConflict(
+                    f"Local edits in retired file {retired_path}. Reconcile before pruning."
+                )
+            updates[retired_path] = None
+    for file_path, content in desired.items():
+        relative_path = str(file_path.relative_to(repo))
+        existing_bytes = file_path.read_bytes() if file_path.exists() else None
+        if existing_bytes == content:
             continue
-        if path in previous and old is not None and digest(old) != previous[path]:
-            raise SyncConflict(f"Local edits in {file}. Reconcile them in the stack first.")
+        if file_path == manifest_path and existing_bytes is not None:
+            try:
+                if json.loads(existing_bytes) == manifest_payload:
+                    continue
+            except json.JSONDecodeError:
+                pass
         if (
-            file != lock
-            and path not in previous
-            and old is not None
-            and git(repo, "status", "--porcelain", "--", path)
+            relative_path in previous_hashes
+            and existing_bytes is not None
+            and sha256_hex(existing_bytes) != previous_hashes[relative_path]
         ):
-            raise SyncConflict(f"Uncommitted file {file}. Review before replacing.")
-        updates[file] = content
+            raise SyncConflict(f"Local edits in {file_path}. Reconcile them in the stack first.")
+        if (
+            file_path != manifest_path
+            and relative_path not in previous_hashes
+            and existing_bytes is not None
+            and run_git(repo, "status", "--porcelain", "--", relative_path)
+        ):
+            raise SyncConflict(f"Uncommitted file {file_path}. Review before replacing.")
+        updates[file_path] = content
     return updates
 
 
-def apply(repo: Path, updates: dict[Path, bytes]) -> None:
+def apply_project_updates(repo: Path, updates: dict[Path, bytes | None]) -> None:
+    consumer = CONSUMER_PROJECTS[repo.name]
+    skills_root = repo / consumer.skills_dir
     for target, content in updates.items():
+        if content is None:
+            if target.exists():
+                target.unlink()
+            parent = target.parent
+            while parent != skills_root and parent != repo and parent.exists():
+                if any(parent.iterdir()):
+                    break
+                parent.rmdir()
+                parent = parent.parent
+            continue
         target.parent.mkdir(parents=True, exist_ok=True)
         source = (
-            ROOT / "skills" / target.relative_to(repo / CONSUMERS[repo.name][0])
-            if target.parent != repo
-            else None
+            ROOT / "skills" / target.relative_to(skills_root) if target.parent != repo else None
         )
         mode = 0o755 if source and os.access(source, os.X_OK) else 0o644
         with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as tmp:
@@ -145,24 +202,30 @@ def main() -> None:
     operation.add_argument("--sync", action="store_true")
     operation.add_argument("--check", action="store_true")
     operation.add_argument("--managed", action="store_true", help="Only check registered siblings")
+    parser.add_argument(
+        "--prune-retired",
+        action="store_true",
+        help="Remove unmodified files whose skill paths were retired or renamed",
+    )
     parser.add_argument("--root", type=Path, default=ROOT.parent)
-    parser.add_argument("--project", choices=sorted(CONSUMERS))
+    parser.add_argument("--project", choices=sorted(CONSUMER_PROJECTS))
     args = parser.parse_args()
-    home = args.root.resolve()
-    plans = {}
-    for name in [args.project] if args.project else CONSUMERS:
-        repo = home / name
+    parent_dir = args.root.resolve()
+    planned_by_repo: dict[Path, dict[Path, bytes | None]] = {}
+    selected_names = [args.project] if args.project else list(CONSUMER_PROJECTS)
+    for project_name in selected_names:
+        repo = parent_dir / project_name
         if not repo.exists() and not args.project:
             continue
-        if args.managed and not (repo / LOCK).exists():
+        if args.managed and not (repo / SNAPSHOT_MANIFEST_NAME).exists():
             continue
-        plans[repo] = plan(repo)
-    if not plans:
+        planned_by_repo[repo] = plan_project_updates(repo, prune_retired=args.prune_retired)
+    if not planned_by_repo:
         print("No sibling projects found")
-    for repo, updates in plans.items():
+    for repo, updates in planned_by_repo.items():
         if args.sync and updates:
-            apply(repo, updates)
-            if plan(repo):
+            apply_project_updates(repo, updates)
+            if plan_project_updates(repo):
                 raise SyncConflict(f"Verification failed for {repo.name}")
         print(
             repo.name,
@@ -170,11 +233,15 @@ def main() -> None:
             if not updates
             else f"{len(updates)} files " + ("updated" if args.sync else "differ"),
         )
-        if any(p.name != LOCK for p in updates) and args.sync and repo.name == "case-agent":
+        if (
+            any(path.name != SNAPSHOT_MANIFEST_NAME for path in updates)
+            and args.sync
+            and repo.name == "case-agent"
+        ):
             print(
                 "After a runtime change, regenerate and review the app catalog with bun run skills:sync."
             )
-    if any(plans.values()) and not args.sync:
+    if any(planned_by_repo.values()) and not args.sync:
         raise SystemExit("Review the differences, then run ./projects --sync.")
 
 

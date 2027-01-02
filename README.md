@@ -60,7 +60,7 @@ Home Screen.
 ```
 
 ```text
-Use liquid-glass-modernization to replace the custom blur and floating
+Use apple-liquid-glass to replace the custom blur and floating
 buttons on our iOS product page with a native toolbar. Keep the change
 to that screen and show before-and-after screenshots as the page scrolls.
 ```
@@ -87,7 +87,7 @@ uses it for occlusion. Give me a test I can run on the headset.
 ```
 
 ```text
-Use visionos-specialist to add a volume for the selected chair in our
+Use apple-visionos to add a volume for the selected chair in our
 Vision Pro app. Keep the catalog window open. Build the visionOS target
 and tell me which interactions still need a headset check.
 ```
@@ -125,7 +125,7 @@ from the order summary. Test the flow in WeChat DevTools.
 ```
 
 ```text
-Use weixin-game to find out why the game speeds up every time I switch
+Use wechat-minigame to find out why the game speeds up every time I switch
 away and come back. Trace the animation loop and lifecycle callbacks,
 fix the cause, and show how to verify that only one loop runs after
 each resume.
@@ -199,16 +199,16 @@ Project links use absolute paths on this machine. Keep those links and backups o
 | --- | --- |
 | Review a SwiftUI, UIKit or AppKit interface | [apple-hig-native](skills/apple-hig-native/SKILL.md) |
 | Design an Apple-style website or PWA | [apple-hig-web](skills/apple-hig-web/SKILL.md) |
-| Migrate an existing app to native Liquid Glass | [liquid-glass-modernization](skills/liquid-glass-modernization/SKILL.md) |
+| Migrate an existing app to native Liquid Glass | [apple-liquid-glass](skills/apple-liquid-glass/SKILL.md) |
 | Preserve state across folds and display changes | [fold-aware-design](skills/fold-aware-design/SKILL.md) |
 | Track surfaces, scan rooms or preview USDZ models | [apple-ar](skills/apple-ar/SKILL.md) |
 | Integrate digital objects with a physical room | [apple-mr](skills/apple-mr/SKILL.md) |
-| Build and test a Vision Pro app | [visionos-specialist](skills/visionos-specialist/SKILL.md) |
+| Build and test a Vision Pro app | [apple-visionos](skills/apple-visionos/SKILL.md) |
 | Check signing, upload to TestFlight or submit for App Review | [apple-release](skills/apple-release/SKILL.md) |
 | Check upload keys, build an AAB or manage Play tracks | [android-release](skills/android-release/SKILL.md) |
 | Create screenshots, previews and App Store media | [apple-product-page-assets](skills/apple-product-page-assets/SKILL.md) |
 | Build native WeChat Mini Program pages | [wechat-miniprogram-native](skills/wechat-miniprogram-native/SKILL.md) |
-| Develop a WeChat mini game or port an engine export | [weixin-game](skills/weixin-game/SKILL.md) |
+| Develop a WeChat mini game or port an engine export | [wechat-minigame](skills/wechat-minigame/SKILL.md) |
 | Compare sources and write a cited brief | [research-brief](skills/research-brief/SKILL.md) |
 | Propose document edits backed by new evidence | [evidence-update](skills/evidence-update/SKILL.md) |
 | Verify a café branch and maintain city guides | [specialty-coffee-atlas](skills/specialty-coffee-atlas/SKILL.md) |

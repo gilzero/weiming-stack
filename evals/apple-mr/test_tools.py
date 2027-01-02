@@ -44,7 +44,10 @@ class AssetTests(WorkspaceTest):
         if lower.exists():
             targets.append(lower)
         for target in targets:
-            with self.subTest(target=target), self.assertRaisesRegex(usdz_shrink.ShrinkError, "must differ"):
+            with (
+                self.subTest(target=target),
+                self.assertRaisesRegex(usdz_shrink.ShrinkError, "must differ"),
+            ):
                 usdz_shrink.shrink(original, target, 2048, 85, False)
         self.assertEqual(original.read_bytes(), b"source bytes")
 
@@ -58,16 +61,25 @@ class AssetTests(WorkspaceTest):
         self.assertEqual(target.read_bytes(), b"previous result")
 
     def test_polygon_counts(self):
-        self.assertEqual(usdz_report.triangle_estimate("int[] faceVertexCounts = [3, 4, 5]", 1), (6, None))
+        self.assertEqual(
+            usdz_report.triangle_estimate("int[] faceVertexCounts = [3, 4, 5]", 1), (6, None)
+        )
         samples = "int[] faceVertexCounts.timeSamples = {0: [3], 1: [3],}"
         self.assertEqual(usdz_report.triangle_estimate(samples, 1), (1, None))
-        for text in [samples.replace("1: [3]", "1: [4]"), "", "instanceable = true", "def PointInstancer"]:
+        for text in [
+            samples.replace("1: [3]", "1: [4]"),
+            "",
+            "instanceable = true",
+            "def PointInstancer",
+        ]:
             with self.subTest(scene=text):
                 count, reason = usdz_report.triangle_estimate(text, 1)
                 self.assertIsNone(count)
                 self.assertTrue(reason)
 
-    @unittest.skipUnless(all(shutil.which(tool) for tool in usdz_shrink.REQUIRED_TOOLS), "needs Apple USD tools")
+    @unittest.skipUnless(
+        all(shutil.which(tool) for tool in usdz_shrink.REQUIRED_TOOLS), "needs Apple USD tools"
+    )
     def test_report_and_repack(self):
         scene = self.root / "Triangle.usda"
         scene.write_text("""#usda 1.0
@@ -88,25 +100,41 @@ def Mesh "Triangle" {
         original = source.read_bytes()
         usdz_shrink.shrink(source, target, 2048, 85, False)
         self.assertEqual(source.read_bytes(), original)
-        output = subprocess.check_output([sys.executable, SCRIPTS / "usdz_report.py", "--json", target])
-        item, = json.loads(output)
+        output = subprocess.check_output(
+            [sys.executable, SCRIPTS / "usdz_report.py", "--json", target]
+        )
+        (item,) = json.loads(output)
         self.assertTrue(item["validation"]["passed"])
         self.assertEqual(item["geometry"]["triangles"], 1)
 
 
 class AuditTests(WorkspaceTest):
     def test_accessory_and_enterprise_camera_are_separate(self):
-        (self.root / "Equipment.swift").write_text("let sensors = [AccessoryTrackingProvider.self, CameraFrameProvider.self]")
+        (self.root / "Equipment.swift").write_text(
+            "let sensors = [AccessoryTrackingProvider.self, CameraFrameProvider.self]"
+        )
         plist = self.root / "Info.plist"
-        plist.write_bytes(plistlib.dumps({"NSCameraUsageDescription": "Take photos",
-                                          "NSAccessoryTrackingUsageDescription": "Track the stylus"}))
+        plist.write_bytes(
+            plistlib.dumps(
+                {
+                    "NSCameraUsageDescription": "Take photos",
+                    "NSAccessoryTrackingUsageDescription": "Track the stylus",
+                }
+            )
+        )
         findings = audit_scan.scan(self.root, plist=plist)["findings"]
         self.assertEqual([f["id"] for f in findings], ["missing-main-camera-usage"])
 
     def test_built_plist_platform_and_camera_permission(self):
-        (self.root / "Camera.swift").write_text("import RealityKit\ncontent.camera = .spatialTracking")
+        (self.root / "Camera.swift").write_text(
+            "import RealityKit\ncontent.camera = .spatialTracking"
+        )
         plist = self.root / "Info.plist"
-        for info in [{}, {"DTPlatformName": "iphoneos"}, {"CFBundleSupportedPlatforms": ["iPhoneOS"]}]:
+        for info in [
+            {},
+            {"DTPlatformName": "iphoneos"},
+            {"CFBundleSupportedPlatforms": ["iPhoneOS"]},
+        ]:
             for value in [None, " ", "Place a chair in your room"]:
                 with self.subTest(info=info, value=value):
                     data = dict(info)
@@ -153,9 +181,13 @@ public struct Tool {
     def test_qualified_lookup_preserves_actor_and_availability(self):
         output = io.StringIO()
         with redirect_stdout(output):
-            result = sdk_lookup.lookup(self.root, ["Example"], ["Tool.Configuration.apply"], "visionOS")
+            result = sdk_lookup.lookup(
+                self.root, ["Example"], ["Tool.Configuration.apply"], "visionOS"
+            )
         self.assertEqual(result, 0)
-        self.assertIn("@MainActor @preconcurrency public func apply(_ work: @MainActor", output.getvalue())
+        self.assertIn(
+            "@MainActor @preconcurrency public func apply(_ work: @MainActor", output.getvalue()
+        )
         self.assertIn("@available(visionOS 27.0, *)", output.getvalue())
 
     def test_planned_changes_do_not_displace_real_deprecations(self):
@@ -170,7 +202,9 @@ class SampleTests(WorkspaceTest):
     def test_unassigned_samples_fail(self):
         refs = self.root / "references"
         refs.mkdir()
-        (refs / "example.md").write_text("<!-- check: ios -->\n```swift\nimport ARKit\n```\n\n```swift\nlet value = 1\n```")
+        (refs / "example.md").write_text(
+            "<!-- check: ios -->\n```swift\nimport ARKit\n```\n\n```swift\nlet value = 1\n```"
+        )
         with (
             patch.object(check_examples, "SKILL", self.root),
             patch.object(check_examples, "compile_swift", return_value=True),
@@ -182,9 +216,13 @@ class SampleTests(WorkspaceTest):
     @unittest.skipUnless(shutil.which("xcrun"), "needs macOS and Xcode")
     def test_marker_alignment_across_rotated_frames(self):
         guide = (check_examples.SKILL / "references/applied-mr.md").read_text()
-        shared, = [code for platform, code in check_examples.BLOCK.findall(guide) if platform == "shared"]
+        (shared,) = [
+            code for platform, code in check_examples.BLOCK.findall(guide) if platform == "shared"
+        ]
         source = self.root / "main.swift"
-        source.write_text(shared + """
+        source.write_text(
+            shared
+            + """
 var source = simd_float4x4(simd_quatf(angle: .pi / 2, axis: [0, 1, 0]))
 source.columns.3 = [4, 1, 3, 1]
 var target = simd_float4x4(simd_quatf(angle: -.pi / 2, axis: [0, 1, 0]))
@@ -195,5 +233,6 @@ let placement = MarkerPlacement(sourceFromMarker: source, sourceFromItem: source
 let result = placement.pose(in: target)
 precondition(simd_distance(result.columns.3, SIMD4<Float>(-2, 2.2, 0, 1)) < 0.00001)
 precondition(simd_distance(result.columns.0, target.columns.0) < 0.00001)
-""")
+"""
+        )
         subprocess.run(["xcrun", "--sdk", "macosx", "swift", source], check=True)

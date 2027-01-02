@@ -16,7 +16,7 @@ Keep the app, targets, languages, requested deliverables and release state in vi
 
 ## Produce the listing
 
-Set `SKILL` to the directory containing this file. Before using a bundled tool, run `bash "$SKILL/scripts/doctor.sh" MODE` for the relevant mode. Choose `ios` or `mac` for capture, `compose` for screenshot design, `preview` for encoding, `check` for offline verification and `asc` for exported account settings. Resolve missing dependencies for the requested phase only. The checks make no account calls.
+Set `SKILL_DIR` to the directory containing this file. Before using a bundled tool, run `bash "$SKILL_DIR/scripts/doctor.sh" MODE` for the relevant mode. Choose `ios` or `mac` for capture, `compose` for screenshot design, `preview` for encoding, `check` for offline verification and `asc` for exported account settings. Resolve missing dependencies for the requested phase only. The checks make no account calls.
 
 1. Resolve platform, device families, locale and build from the project and the user's selection. For account work, read the actual version and submission for each platform. A shared bundle ID and build number can identify different binaries.
 2. Follow [capture and production](references/production.md) for real UI, original artwork, captions, preview encoding and visual review. Use the app's own branding and a small, believable example. Show the outcome early. Keep the product promise specific to that platform.

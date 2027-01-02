@@ -58,13 +58,17 @@ _ = await session.run(.init(tracking: [.plane]))
 await session.stop()
 """)
         self.assertEqual(set(self.findings()), {"missing-world-sensing-usage"})
-        self.project.write_text("platform: visionOS\nNSWorldSensingUsageDescription: Find a surface")
+        self.project.write_text(
+            "platform: visionOS\nNSWorldSensingUsageDescription: Find a surface"
+        )
         self.assertFalse(self.findings())
         self.source.write_text(self.source.read_text().replace(".plane", ".hand"))
         self.assertEqual(set(self.findings()), {"missing-hands-usage"})
 
     def test_visionos_provider_session_needs_no_ios_overlay(self):
-        self.source.write_text("let session = ARKitSession()\ntry await session.run([world])\nsession.stop()")
+        self.source.write_text(
+            "let session = ARKitSession()\ntry await session.run([world])\nsession.stop()"
+        )
         self.assertFalse(self.findings())
 
     def test_target_plist_and_conditional_source_isolation(self):
@@ -78,7 +82,10 @@ let tracker = HandTrackingProvider()
         tablet.write_bytes(plistlib.dumps({}))
         headset.write_bytes(
             plistlib.dumps(
-                {"NSHandsTrackingUsageDescription": "Hands", "NSCameraUsageDescription": "Other target"},
+                {
+                    "NSHandsTrackingUsageDescription": "Hands",
+                    "NSCameraUsageDescription": "Other target",
+                },
                 fmt=plistlib.FMT_BINARY,
             )
         )

@@ -1,480 +1,685 @@
 // @file: publish.ts
 // @desc: apply and resume scoped listing changes
-import { writeFileSync, readFileSync, renameSync, unlinkSync, openSync, closeSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { closeSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { digest, list, one, request, type Resource } from "./asc.ts";
-import { inspect } from "./assets.ts";
 import {
-  ensure,
-  same,
-  key,
-  planChanges,
-  parseInventory,
-  fingerprint,
-  sequence,
-  nextEdit,
-  observed,
-  readPlacements,
-  editRequest,
-  type Edit,
-  type Inspection,
-  type ChangeSet,
-  type Placement,
+  fetchAllResources,
+  fetchResource,
+  sendAscRequest,
+  sha256Hex,
+  type AscResource,
+} from "./asc.ts";
+import { inspectListingPlan } from "./assets.ts";
+import {
+  assertInvariant,
+  buildPlacementEditRequest,
+  deepEqualJson,
+  hasObservedPlacementEdit,
+  inventoryFingerprint,
+  nextPlacementEdit,
+  orderedSequenceByBucket,
+  parseActivePlacements,
+  placementAssetKey,
+  planPlacementChanges,
+  readActivePlacements,
+  type ActivePlacement,
+  type ListingInspection,
+  type PlacementChangeSet,
+  type PlacementEdit,
 } from "./placements.ts";
 
-type Review = { id: string; platform: string; state: string; versionId?: string };
-type Action = "withdraw" | "apply" | "resubmit";
-type Step = Edit | { kind: "cancel" | "copy" | "draft" | "item" | "submit" };
-type Snapshot = {
+type ReviewSummary = { id: string; platform: string; state: string; versionId?: string };
+type MutationAction = "withdraw" | "apply" | "resubmit";
+type OperationStep = PlacementEdit | { kind: "cancel" | "copy" | "draft" | "item" | "submit" };
+type ListingSnapshot = {
   schema: 1;
   signature: string;
-  target: Inspection["target"];
-  version: string;
-  build: string;
-  locale: string;
-  release: string;
-  originalReview?: string;
-  peers: Review[];
-  changes: ChangeSet;
+  target: ListingInspection["target"];
+  versionId: string;
+  buildId: string;
+  localizationId: string;
+  releaseType: string;
+  originalSubmissionId?: string;
+  peerSubmissions: ReviewSummary[];
+  changes: PlacementChangeSet;
   previousCopy: string | null;
   desiredCopy: string | null;
-  current: Placement[];
-  copy: string | null;
+  currentPlacements: ActivePlacement[];
+  currentCopy: string | null;
   withdrawn: boolean;
-  draft?: string;
+  draftSubmissionId?: string;
   linked?: boolean;
   submitted?: boolean;
-  pending?: { token: string; action: Action; step: Step };
+  pending?: { token: string; action: MutationAction; step: OperationStep };
 };
-const editable = ["DEVELOPER_REJECTED", "PREPARE_FOR_SUBMISSION", "METADATA_REJECTED", "REJECTED"];
-const locked = ["WAITING_FOR_REVIEW", "IN_REVIEW"];
-const reviewPath = "/v1/reviewSubmissions";
-function signature(v: Inspection) {
-  return digest(
+
+const EDITABLE_VERSION_STATES = [
+  "DEVELOPER_REJECTED",
+  "PREPARE_FOR_SUBMISSION",
+  "METADATA_REJECTED",
+  "REJECTED",
+];
+const LOCKED_VERSION_STATES = ["WAITING_FOR_REVIEW", "IN_REVIEW"];
+const REVIEW_SUBMISSIONS_ENDPOINT = "/v1/reviewSubmissions";
+
+function computeInspectionSignature(inspection: ListingInspection) {
+  return sha256Hex(
     Buffer.from(
       JSON.stringify([
-        v.target,
-        v.versionId,
-        v.buildId,
-        v.localizationId,
-        v.releaseType,
-        v.promotionalText,
-        v.removePlacementIds,
-        v.staged.map((a) => [a.id, a.resource, a.hash, a.group, a.placementType, a.limit]),
+        inspection.target,
+        inspection.versionId,
+        inspection.buildId,
+        inspection.localizationId,
+        inspection.releaseType,
+        inspection.promotionalText,
+        inspection.removePlacementIds,
+        inspection.staged.map((stagedAsset) => [
+          stagedAsset.id,
+          stagedAsset.resource,
+          stagedAsset.hash,
+          stagedAsset.group,
+          stagedAsset.placementType,
+          stagedAsset.limit,
+        ]),
       ]),
     ),
   );
 }
-function reviewInfo(s: Resource): Review {
-  const link = s.relationships?.appStoreVersionForReview?.data;
+
+function toReviewSummary(resource: AscResource): ReviewSummary {
+  const versionLink = resource.relationships?.appStoreVersionForReview?.data;
   return {
-    id: s.id,
-    platform: String(s.attributes.platform),
-    state: String(s.attributes.state),
-    versionId: !Array.isArray(link) ? link?.id : undefined,
+    id: resource.id,
+    platform: String(resource.attributes.platform),
+    state: String(resource.attributes.state),
+    versionId: !Array.isArray(versionLink) ? versionLink?.id : undefined,
   };
 }
-async function submissions(view: Inspection) {
-  const rows = await list(
-    "/v1/apps/" + view.target.appId + "/reviewSubmissions?include=appStoreVersionForReview&limit=200",
+
+async function fetchOpenSubmissions(inspection: ListingInspection) {
+  const resources = await fetchAllResources(
+    "/v1/apps/" +
+      inspection.target.appId +
+      "/reviewSubmissions?include=appStoreVersionForReview&limit=200",
   );
-  const open = rows.map(reviewInfo).filter((r) => r.state !== "COMPLETE");
-  const ours = open.filter((r) => r.platform === view.target.platform);
-  ensure(ours.length <= 1, "Multiple open submissions on this platform. Resolve the scope manually.");
-  return { ours: ours[0], peers: open.filter((r) => r.platform !== view.target.platform) };
+  const openSubmissions = resources
+    .map(toReviewSummary)
+    .filter((submission) => submission.state !== "COMPLETE");
+  const matchingPlatform = openSubmissions.filter(
+    (submission) => submission.platform === inspection.target.platform,
+  );
+  assertInvariant(
+    matchingPlatform.length <= 1,
+    "Multiple open submissions on this platform. Resolve the scope manually.",
+  );
+  return {
+    platformSubmission: matchingPlatform[0],
+    peerSubmissions: openSubmissions.filter(
+      (submission) => submission.platform !== inspection.target.platform,
+    ),
+  };
 }
-async function items(review: string, version: string) {
-  const rows = await list(reviewPath + "/" + review + "/items?include=appStoreVersion&limit=200");
-  if (rows.length === 0) return 0;
-  const link = rows[0]?.relationships?.appStoreVersion?.data;
-  ensure(
-    rows.length === 1 &&
-      !Array.isArray(link) &&
-      link?.id === version &&
-      link.type === "appStoreVersions",
+
+async function countMatchingSubmissionItems(submissionId: string, versionId: string) {
+  const submissionItems = await fetchAllResources(
+    REVIEW_SUBMISSIONS_ENDPOINT + "/" + submissionId + "/items?include=appStoreVersion&limit=200",
+  );
+  if (submissionItems.length === 0) return 0;
+  const versionLink = submissionItems[0]?.relationships?.appStoreVersion?.data;
+  assertInvariant(
+    submissionItems.length === 1 &&
+      !Array.isArray(versionLink) &&
+      versionLink?.id === versionId &&
+      versionLink.type === "appStoreVersions",
     "Submission includes other or unexpected review items",
   );
   return 1;
 }
-async function getCopy(id: string) {
-  const s = (await one("/v1/appStoreVersionLocalizations/" + id)).attributes.promotionalText;
-  ensure(s === null || typeof s === "string", "Cannot read original promotional text");
-  return s;
+
+async function fetchPromotionalText(localizationId: string) {
+  const promotionalText = (
+    await fetchResource("/v1/appStoreVersionLocalizations/" + localizationId)
+  ).attributes.promotionalText;
+  assertInvariant(
+    promotionalText === null || typeof promotionalText === "string",
+    "Cannot read original promotional text",
+  );
+  return promotionalText;
 }
-async function targetState(s: Snapshot) {
-  const base = "/v1/appStoreVersions/" + s.version;
-  const [v, b] = await Promise.all([one(base), one(base + "/build")]);
-  ensure(
-    v.attributes.platform === s.target.platform &&
-      v.attributes.versionString === s.target.version &&
-      v.attributes.releaseType === s.release &&
-      b.id === s.build &&
-      b.attributes.version === s.target.build &&
-      b.attributes.processingState === "VALID",
+
+async function verifyTargetVersionState(savedSnapshot: ListingSnapshot) {
+  const versionEndpoint = "/v1/appStoreVersions/" + savedSnapshot.versionId;
+  const [versionResource, buildResource] = await Promise.all([
+    fetchResource(versionEndpoint),
+    fetchResource(versionEndpoint + "/build"),
+  ]);
+  assertInvariant(
+    versionResource.attributes.platform === savedSnapshot.target.platform &&
+      versionResource.attributes.versionString === savedSnapshot.target.version &&
+      versionResource.attributes.releaseType === savedSnapshot.releaseType &&
+      buildResource.id === savedSnapshot.buildId &&
+      buildResource.attributes.version === savedSnapshot.target.build &&
+      buildResource.attributes.processingState === "VALID",
     "Version, release mode or build changed",
   );
-  return String(v.attributes.appVersionState);
+  return String(versionResource.attributes.appVersionState);
 }
-function checkReady(v: Inspection) {
-  ensure(
-    v.staged.length > 0 && v.staged.every((a) => a.ready),
+
+function assertStagedAssetsReady(inspection: ListingInspection) {
+  assertInvariant(
+    inspection.staged.length > 0 && inspection.staged.every((stagedAsset) => stagedAsset.ready),
     "Check processing state and compatibility for all assets",
   );
-  ensure(
-    v.buildId && v.localizationId && v.versionId && typeof v.releaseType === "string",
+  assertInvariant(
+    inspection.buildId &&
+      inspection.localizationId &&
+      inspection.versionId &&
+      typeof inspection.releaseType === "string",
     "Incomplete target identity",
   );
 }
-function snapshot(
-  view: Inspection,
-  review: Review | undefined,
-  peers: Review[],
-  copy: string | null,
-): Snapshot {
-  checkReady(view);
-  if (review)
-    ensure(
-      review.state === "WAITING_FOR_REVIEW" &&
-        review.versionId === view.versionId &&
-        view.versionState === review.state,
+
+function buildInitialSnapshot(
+  inspection: ListingInspection,
+  platformSubmission: ReviewSummary | undefined,
+  peerSubmissions: ReviewSummary[],
+  liveCopy: string | null,
+): ListingSnapshot {
+  assertStagedAssetsReady(inspection);
+  if (platformSubmission)
+    assertInvariant(
+      platformSubmission.state === "WAITING_FOR_REVIEW" &&
+        platformSubmission.versionId === inspection.versionId &&
+        inspection.versionState === platformSubmission.state,
       "Only a matching waiting submission can be withdrawn",
     );
-  else ensure(editable.includes(String(view.versionState)), "Version is not editable");
-  const changes = planChanges(view);
+  else
+    assertInvariant(
+      EDITABLE_VERSION_STATES.includes(String(inspection.versionState)),
+      "Version is not editable",
+    );
+  const changes = planPlacementChanges(inspection);
   return {
     schema: 1,
-    signature: signature(view),
-    target: view.target,
-    version: view.versionId,
-    build: view.buildId,
-    locale: view.localizationId,
-    release: String(view.releaseType),
-    originalReview: review?.id,
-    peers,
+    signature: computeInspectionSignature(inspection),
+    target: inspection.target,
+    versionId: inspection.versionId,
+    buildId: inspection.buildId,
+    localizationId: inspection.localizationId,
+    releaseType: String(inspection.releaseType),
+    originalSubmissionId: platformSubmission?.id,
+    peerSubmissions,
     changes,
-    previousCopy: copy,
-    desiredCopy: view.promotionalText ?? copy,
-    current: changes.initial,
-    copy,
+    previousCopy: liveCopy,
+    desiredCopy: inspection.promotionalText ?? liveCopy,
+    currentPlacements: changes.initial,
+    currentCopy: liveCopy,
     withdrawn: false,
   };
 }
-function summary(
-  s: Snapshot,
-  review: Review | undefined,
-  peers: Review[],
-  view: Inspection,
-  copy: string | null,
+
+function formatOperationSummary(
+  savedSnapshot: ListingSnapshot,
+  platformSubmission: ReviewSummary | undefined,
+  peerSubmissions: ReviewSummary[],
+  inspection: ListingInspection,
+  liveCopy: string | null,
 ) {
-  const original = s.changes.initial;
-  const desired = s.changes.desired;
-  const current = parseInventory(view.inventory);
+  const originalPlacements = savedSnapshot.changes.initial;
+  const desiredSlots = savedSnapshot.changes.desired;
+  const livePlacements = parseActivePlacements(inspection.inventory);
   return {
-    target: s.target,
-    versionId: s.version,
-    buildId: s.build,
-    localeId: s.locale,
-    releaseType: s.release,
-    versionState: view.versionState,
-    originalSubmission: s.originalReview,
-    submission: review ?? null,
-    otherPlatforms: peers,
-    otherSubmissionIdsUnchanged: same(s.peers.map((p) => p.id).sort(), peers.map((p) => p.id).sort()),
-    additions: desired.filter((d) => !original.some((o) => key(o) === key(d))).map(key),
-    removals: original.filter((o) => !desired.some((d) => key(o) === key(d))).map((o) => o.id),
-    desiredOrder: sequence(desired),
-    desiredOrderMatches: same(sequence(desired), sequence(current)),
-    copyChanged: s.previousCopy !== s.desiredCopy,
-    copyMatches: s.desiredCopy === copy,
-    inventoryMatchesReceipt: same(fingerprint(s.current), fingerprint(current)),
-    pending: s.pending ?? null,
-    withdrawn: s.withdrawn,
-    submitted: s.submitted ?? false,
-    allAssetsReady: view.staged.every((a) => a.ready),
-    placements: current.map((p) => ({ id: p.id, media: key(p) })),
+    target: savedSnapshot.target,
+    versionId: savedSnapshot.versionId,
+    buildId: savedSnapshot.buildId,
+    localeId: savedSnapshot.localizationId,
+    releaseType: savedSnapshot.releaseType,
+    versionState: inspection.versionState,
+    originalSubmission: savedSnapshot.originalSubmissionId,
+    submission: platformSubmission ?? null,
+    otherPlatforms: peerSubmissions,
+    otherSubmissionIdsUnchanged: deepEqualJson(
+      savedSnapshot.peerSubmissions.map((peer) => peer.id).sort(),
+      peerSubmissions.map((peer) => peer.id).sort(),
+    ),
+    additions: desiredSlots
+      .filter(
+        (desired) =>
+          !originalPlacements.some(
+            (original) => placementAssetKey(original) === placementAssetKey(desired),
+          ),
+      )
+      .map(placementAssetKey),
+    removals: originalPlacements
+      .filter(
+        (original) =>
+          !desiredSlots.some(
+            (desired) => placementAssetKey(desired) === placementAssetKey(original),
+          ),
+      )
+      .map((original) => original.id),
+    desiredOrder: orderedSequenceByBucket(desiredSlots),
+    desiredOrderMatches: deepEqualJson(
+      orderedSequenceByBucket(desiredSlots),
+      orderedSequenceByBucket(livePlacements),
+    ),
+    copyChanged: savedSnapshot.previousCopy !== savedSnapshot.desiredCopy,
+    copyMatches: savedSnapshot.desiredCopy === liveCopy,
+    inventoryMatchesReceipt: deepEqualJson(
+      inventoryFingerprint(savedSnapshot.currentPlacements),
+      inventoryFingerprint(livePlacements),
+    ),
+    pending: savedSnapshot.pending ?? null,
+    withdrawn: savedSnapshot.withdrawn,
+    submitted: savedSnapshot.submitted ?? false,
+    allAssetsReady: inspection.staged.every((stagedAsset) => stagedAsset.ready),
+    placements: livePlacements.map((placement) => ({
+      id: placement.id,
+      media: placementAssetKey(placement),
+    })),
   };
 }
 
-async function execute(args: string[]) {
-  const [command, input, filename, confirmation, retry, ...extra] = args;
-  ensure(
+export async function runPublishCommand(args: string[]) {
+  const [command, planPath, snapshotArg, confirmationId, retryToken, ...extraArgs] = args;
+  assertInvariant(
     command &&
-      input &&
-      filename &&
+      planPath &&
+      snapshotArg &&
       ["snapshot", "status", "withdraw", "apply", "resubmit"].includes(command) &&
-      filename.endsWith(".snapshot.json") &&
-      !extra.length,
+      snapshotArg.endsWith(".snapshot.json") &&
+      !extraArgs.length,
     "Usage: publish.ts snapshot|status|withdraw|apply|resubmit PLAN FILE.snapshot.json [CONFIRM_ID] [RETRY_TOKEN]",
   );
-  const file = resolve(filename);
-  const readOnly = command === "snapshot" || command === "status";
-  ensure(
-    readOnly ? !confirmation : !!confirmation,
+  const snapshotFilePath = resolve(snapshotArg);
+  const isReadOnly = command === "snapshot" || command === "status";
+  assertInvariant(
+    isReadOnly ? !confirmationId : !!confirmationId,
     "Use a confirmation ID only for a requested mutation",
   );
-  const tmp = file + "." + randomUUID();
-  const lock = file + ".lock";
-  const handle = readOnly ? undefined : openSync(lock, "wx", 0o600);
+  const stagedSnapshotPath = snapshotFilePath + "." + randomUUID();
+  const lockFilePath = snapshotFilePath + ".lock";
+  const lockFd = isReadOnly ? undefined : openSync(lockFilePath, "wx", 0o600);
   try {
-    let view = await inspect(input);
-    let { ours, peers } = await submissions(view);
-    let copy = await getCopy(view.localizationId);
+    let inspection = await inspectListingPlan(planPath);
+    let { platformSubmission, peerSubmissions } = await fetchOpenSubmissions(inspection);
+    let liveCopy = await fetchPromotionalText(inspection.localizationId);
     if (command === "snapshot") {
-      if (ours) ensure((await items(ours.id, view.versionId)) === 1, "Cannot snapshot an empty review");
-      const s = snapshot(view, ours, peers, copy);
-      writeFileSync(file, JSON.stringify(s, null, 2), { mode: 0o600, flag: "wx" });
-      return summary(s, ours, peers, view, copy);
+      if (platformSubmission)
+        assertInvariant(
+          (await countMatchingSubmissionItems(platformSubmission.id, inspection.versionId)) === 1,
+          "Cannot snapshot an empty review",
+        );
+      const initialSnapshot = buildInitialSnapshot(
+        inspection,
+        platformSubmission,
+        peerSubmissions,
+        liveCopy,
+      );
+      writeFileSync(snapshotFilePath, JSON.stringify(initialSnapshot, null, 2), {
+        mode: 0o600,
+        flag: "wx",
+      });
+      return formatOperationSummary(
+        initialSnapshot,
+        platformSubmission,
+        peerSubmissions,
+        inspection,
+        liveCopy,
+      );
     }
-    const s = JSON.parse(readFileSync(file, "utf8")) as Snapshot;
-    ensure(
-      s.schema === 1 &&
-        s.signature === signature(view) &&
-        same(s.target, view.target) &&
-        s.version === view.versionId &&
-        s.build === view.buildId &&
-        s.locale === view.localizationId &&
-        s.release === view.releaseType,
+    const savedSnapshot = JSON.parse(readFileSync(snapshotFilePath, "utf8")) as ListingSnapshot;
+    assertInvariant(
+      savedSnapshot.schema === 1 &&
+        savedSnapshot.signature === computeInspectionSignature(inspection) &&
+        deepEqualJson(savedSnapshot.target, inspection.target) &&
+        savedSnapshot.versionId === inspection.versionId &&
+        savedSnapshot.buildId === inspection.buildId &&
+        savedSnapshot.localizationId === inspection.localizationId &&
+        savedSnapshot.releaseType === inspection.releaseType,
       "Plan, files, target, library IDs or release setting changed. Reconcile before continuing.",
     );
-    if (command === "status") return summary(s, ours, peers, view, copy);
-    const action = command as Action;
-    const expected = action === "withdraw" ? s.originalReview : action === "apply" ? s.locale : s.build;
-    ensure(expected && confirmation === expected, "Wrong explicit confirmation ID for " + action);
-    ensure(
-      !s.pending || s.pending.action === action,
-      "Reconcile the unfinished " + s.pending?.action + " command first",
+    if (command === "status")
+      return formatOperationSummary(
+        savedSnapshot,
+        platformSubmission,
+        peerSubmissions,
+        inspection,
+        liveCopy,
+      );
+    const action = command as MutationAction;
+    const expectedConfirmationId =
+      action === "withdraw"
+        ? savedSnapshot.originalSubmissionId
+        : action === "apply"
+          ? savedSnapshot.localizationId
+          : savedSnapshot.buildId;
+    assertInvariant(
+      expectedConfirmationId && confirmationId === expectedConfirmationId,
+      "Wrong explicit confirmation ID for " + action,
     );
-    ensure(!retry || s.pending?.token === retry, "Wrong recovery token");
-    checkReady(view);
-    const planned = planChanges({
-      ...view,
-      inventory: s.changes.initial.map((p) => ({ ...p, state: "ACTIVE" })),
+    assertInvariant(
+      !savedSnapshot.pending || savedSnapshot.pending.action === action,
+      "Reconcile the unfinished " + savedSnapshot.pending?.action + " command first",
+    );
+    assertInvariant(!retryToken || savedSnapshot.pending?.token === retryToken, "Wrong recovery token");
+    assertStagedAssetsReady(inspection);
+    const recomputedPlan = planPlacementChanges({
+      ...inspection,
+      inventory: savedSnapshot.changes.initial.map((placement) => ({
+        ...placement,
+        state: "ACTIVE",
+      })),
     });
-    ensure(
-      same(planned, s.changes) && (view.promotionalText ?? s.previousCopy) === s.desiredCopy,
+    assertInvariant(
+      deepEqualJson(recomputedPlan, savedSnapshot.changes) &&
+        (inspection.promotionalText ?? savedSnapshot.previousCopy) === savedSnapshot.desiredCopy,
       "Snapshot does not match the planned edits",
     );
-    const save = () => {
-      writeFileSync(tmp, JSON.stringify(s, null, 2), { mode: 0o600, flag: "wx" });
-      renameSync(tmp, file);
+    const persistSnapshot = () => {
+      writeFileSync(stagedSnapshotPath, JSON.stringify(savedSnapshot, null, 2), {
+        mode: 0o600,
+        flag: "wx",
+      });
+      renameSync(stagedSnapshotPath, snapshotFilePath);
     };
-    const finish = () => {
-      delete s.pending;
-      save();
+    const clearPendingStep = () => {
+      delete savedSnapshot.pending;
+      persistSnapshot();
     };
-    const begin = (step: Step) => {
-      if (s.pending)
-        ensure(
-          same(s.pending.step, step) && retry === s.pending.token,
+    const recordPendingStep = (step: OperationStep) => {
+      if (savedSnapshot.pending)
+        assertInvariant(
+          deepEqualJson(savedSnapshot.pending.step, step) &&
+            retryToken === savedSnapshot.pending.token,
           "Unconfirmed operation. Read status and reconcile before explicitly retrying.",
         );
-      s.pending = { token: randomUUID(), action, step };
-      save();
+      savedSnapshot.pending = { token: randomUUID(), action, step };
+      persistSnapshot();
     };
-    const refresh = async () => {
-      view = await inspect(input);
-      ensure(s.signature === signature(view), "Target or media changed during operation");
-      ({ ours, peers } = await submissions(view));
-      copy = await getCopy(s.locale);
-      return summary(s, ours, peers, view, copy);
+    const refreshLiveSummary = async () => {
+      inspection = await inspectListingPlan(planPath);
+      assertInvariant(
+        savedSnapshot.signature === computeInspectionSignature(inspection),
+        "Target or media changed during operation",
+      );
+      ({ platformSubmission, peerSubmissions } = await fetchOpenSubmissions(inspection));
+      liveCopy = await fetchPromotionalText(savedSnapshot.localizationId);
+      return formatOperationSummary(
+        savedSnapshot,
+        platformSubmission,
+        peerSubmissions,
+        inspection,
+        liveCopy,
+      );
     };
-    const live = parseInventory(view.inventory);
-    const pending = s.pending?.step;
+    const livePlacements = parseActivePlacements(inspection.inventory);
+    const pendingStep = savedSnapshot.pending?.step;
     if (
-      pending &&
-      "kind" in pending &&
-      ["add", "remove", "order"].includes(pending.kind) &&
-      observed(s.current, live, pending as Edit)
+      pendingStep &&
+      "kind" in pendingStep &&
+      ["add", "remove", "order"].includes(pendingStep.kind) &&
+      hasObservedPlacementEdit(
+        savedSnapshot.currentPlacements,
+        livePlacements,
+        pendingStep as PlacementEdit,
+      )
     ) {
-      s.current = live;
-      finish();
+      savedSnapshot.currentPlacements = livePlacements;
+      clearPendingStep();
     }
-    if (s.pending?.step.kind === "copy" && copy === s.desiredCopy) {
-      s.copy = copy;
-      finish();
+    if (savedSnapshot.pending?.step.kind === "copy" && liveCopy === savedSnapshot.desiredCopy) {
+      savedSnapshot.currentCopy = liveCopy;
+      clearPendingStep();
     }
-    ensure(
-      same(fingerprint(live), fingerprint(s.current)) && copy === s.copy,
+    assertInvariant(
+      deepEqualJson(
+        inventoryFingerprint(livePlacements),
+        inventoryFingerprint(savedSnapshot.currentPlacements),
+      ) && liveCopy === savedSnapshot.currentCopy,
       "Unexpected remote changes. Inspect the snapshot and live inventory.",
     );
     if (action === "withdraw") {
-      const id = s.originalReview;
-      ensure(id, "Missing original submission");
-      if (s.withdrawn) return summary(s, ours, peers, view, copy);
-      ensure(!s.draft && !s.submitted, "Refusing to cancel a replacement submission");
-      if (ours?.state === "WAITING_FOR_REVIEW") {
-        ensure(
-          ours.id === id &&
-            ours.versionId === s.version &&
-            (await items(id, s.version)) === 1 &&
-            (await targetState(s)) === "WAITING_FOR_REVIEW",
+      const submissionId = savedSnapshot.originalSubmissionId;
+      assertInvariant(submissionId, "Missing original submission");
+      if (savedSnapshot.withdrawn)
+        return formatOperationSummary(
+          savedSnapshot,
+          platformSubmission,
+          peerSubmissions,
+          inspection,
+          liveCopy,
+        );
+      assertInvariant(
+        !savedSnapshot.draftSubmissionId && !savedSnapshot.submitted,
+        "Refusing to cancel a replacement submission",
+      );
+      if (platformSubmission?.state === "WAITING_FOR_REVIEW") {
+        assertInvariant(
+          platformSubmission.id === submissionId &&
+            platformSubmission.versionId === savedSnapshot.versionId &&
+            (await countMatchingSubmissionItems(submissionId, savedSnapshot.versionId)) === 1 &&
+            (await verifyTargetVersionState(savedSnapshot)) === "WAITING_FOR_REVIEW",
           "Original review no longer matches",
         );
-        ensure(nextEdit(s.changes, live) || copy !== s.desiredCopy, "No changes require withdrawal");
-        begin({ kind: "cancel" });
-        await request("PATCH", reviewPath + "/" + id, {
-          data: { type: "reviewSubmissions", id, attributes: { canceled: true } },
+        assertInvariant(
+          nextPlacementEdit(savedSnapshot.changes, livePlacements) ||
+            liveCopy !== savedSnapshot.desiredCopy,
+          "No changes require withdrawal",
+        );
+        recordPendingStep({ kind: "cancel" });
+        await sendAscRequest("PATCH", REVIEW_SUBMISSIONS_ENDPOINT + "/" + submissionId, {
+          data: { type: "reviewSubmissions", id: submissionId, attributes: { canceled: true } },
         });
       } else
-        ensure(s.pending?.step.kind === "cancel", "Original submission changed outside this workflow");
+        assertInvariant(
+          savedSnapshot.pending?.step.kind === "cancel",
+          "Original submission changed outside this workflow",
+        );
       for (let attempt = 0; attempt < 20; attempt++) {
-        const { ours: active } = await submissions(view);
-        ensure(!active || active.id === id, "Unexpected new review");
-        if (!active && editable.includes(await targetState(s))) {
-          s.withdrawn = true;
-          finish();
-          return refresh();
+        const { platformSubmission: activeSubmission } = await fetchOpenSubmissions(inspection);
+        assertInvariant(
+          !activeSubmission || activeSubmission.id === submissionId,
+          "Unexpected new review",
+        );
+        if (
+          !activeSubmission &&
+          EDITABLE_VERSION_STATES.includes(await verifyTargetVersionState(savedSnapshot))
+        ) {
+          savedSnapshot.withdrawn = true;
+          clearPendingStep();
+          return refreshLiveSummary();
         }
         await Bun.sleep(3000);
       }
       throw new Error("Cancellation still pending. Inspect status before resuming withdrawal.");
     }
-    ensure(!s.originalReview || s.withdrawn, "The original review is still pending");
+    assertInvariant(
+      !savedSnapshot.originalSubmissionId || savedSnapshot.withdrawn,
+      "The original review is still pending",
+    );
     if (action === "apply") {
-      ensure(
-        !ours && !s.draft && !s.submitted,
+      assertInvariant(
+        !platformSubmission && !savedSnapshot.draftSubmissionId && !savedSnapshot.submitted,
         "Applying media requires an editable version without a review draft",
       );
-      const maxSteps = s.changes.initial.length + s.changes.desired.length * 2 + 2;
-      for (let i = 0; i < maxSteps; i++) {
-        ensure(editable.includes(await targetState(s)), "Version locked during placement changes");
-        const before = await readPlacements(s.locale);
-        ensure(
-          same(fingerprint(before), fingerprint(s.current)),
+      const maxSteps =
+        savedSnapshot.changes.initial.length + savedSnapshot.changes.desired.length * 2 + 2;
+      for (let stepIndex = 0; stepIndex < maxSteps; stepIndex++) {
+        assertInvariant(
+          EDITABLE_VERSION_STATES.includes(await verifyTargetVersionState(savedSnapshot)),
+          "Version locked during placement changes",
+        );
+        const beforePlacements = await readActivePlacements(savedSnapshot.localizationId);
+        assertInvariant(
+          deepEqualJson(
+            inventoryFingerprint(beforePlacements),
+            inventoryFingerprint(savedSnapshot.currentPlacements),
+          ),
           "Placement changed outside this operation",
         );
-        const edit = nextEdit(s.changes, before);
+        const edit = nextPlacementEdit(savedSnapshot.changes, beforePlacements);
         if (!edit) break;
-        const operation = editRequest(edit, s.locale);
-        begin(edit);
-        await request(operation.method, operation.path, operation.body);
-        const after = await readPlacements(s.locale);
-        ensure(
-          observed(before, after, edit),
+        const operation = buildPlacementEditRequest(edit, savedSnapshot.localizationId);
+        recordPendingStep(edit);
+        await sendAscRequest(operation.method, operation.path, operation.body);
+        const afterPlacements = await readActivePlacements(savedSnapshot.localizationId);
+        assertInvariant(
+          hasObservedPlacementEdit(beforePlacements, afterPlacements, edit),
           "Placement change is not confirmed. Inspect status and reconcile.",
         );
-        s.current = after;
-        finish();
+        savedSnapshot.currentPlacements = afterPlacements;
+        clearPendingStep();
       }
-      ensure(!nextEdit(s.changes, s.current), "Placement operation limit reached");
-      if (s.copy !== s.desiredCopy) {
-        ensure((await getCopy(s.locale)) === s.copy, "Promotional text changed during placement edits");
-        begin({ kind: "copy" });
-        await request("PATCH", "/v1/appStoreVersionLocalizations/" + s.locale, {
-          data: {
-            type: "appStoreVersionLocalizations",
-            id: s.locale,
-            attributes: { promotionalText: s.desiredCopy },
+      assertInvariant(
+        !nextPlacementEdit(savedSnapshot.changes, savedSnapshot.currentPlacements),
+        "Placement operation limit reached",
+      );
+      if (savedSnapshot.currentCopy !== savedSnapshot.desiredCopy) {
+        assertInvariant(
+          (await fetchPromotionalText(savedSnapshot.localizationId)) === savedSnapshot.currentCopy,
+          "Promotional text changed during placement edits",
+        );
+        recordPendingStep({ kind: "copy" });
+        await sendAscRequest(
+          "PATCH",
+          "/v1/appStoreVersionLocalizations/" + savedSnapshot.localizationId,
+          {
+            data: {
+              type: "appStoreVersionLocalizations",
+              id: savedSnapshot.localizationId,
+              attributes: { promotionalText: savedSnapshot.desiredCopy },
+            },
           },
-        });
-        ensure((await getCopy(s.locale)) === s.desiredCopy, "Copy update is unconfirmed");
-        s.copy = s.desiredCopy;
-        finish();
+        );
+        assertInvariant(
+          (await fetchPromotionalText(savedSnapshot.localizationId)) === savedSnapshot.desiredCopy,
+          "Copy update is unconfirmed",
+        );
+        savedSnapshot.currentCopy = savedSnapshot.desiredCopy;
+        clearPendingStep();
       }
-      const result = await refresh();
-      ensure(
-        result.inventoryMatchesReceipt &&
-          result.desiredOrderMatches &&
-          result.copyMatches &&
-          result.allAssetsReady &&
-          !s.pending,
+      const verifiedResult = await refreshLiveSummary();
+      assertInvariant(
+        verifiedResult.inventoryMatchesReceipt &&
+          verifiedResult.desiredOrderMatches &&
+          verifiedResult.copyMatches &&
+          verifiedResult.allAssetsReady &&
+          !savedSnapshot.pending,
         "Listing verification failed",
       );
-      return result;
+      return verifiedResult;
     }
-    ensure(
-      s.originalReview && s.withdrawn,
+    assertInvariant(
+      savedSnapshot.originalSubmissionId && savedSnapshot.withdrawn,
       "Resubmit only supports an authorized same-build replacement",
     );
-    ensure(
-      !nextEdit(s.changes, s.current) && copy === s.desiredCopy,
+    assertInvariant(
+      !nextPlacementEdit(savedSnapshot.changes, savedSnapshot.currentPlacements) &&
+        liveCopy === savedSnapshot.desiredCopy,
       "Apply and verify all changes before resubmitting",
     );
-    const verifyQueued = async () => {
-      const active = (await submissions(view)).ours;
-      ensure(
-        active &&
-          active.id === s.draft &&
-          active.versionId === s.version &&
-          locked.includes(active.state) &&
-          (await items(active.id, s.version)) === 1 &&
-          locked.includes(await targetState(s)),
+    const verifyQueuedSubmission = async () => {
+      const activeSubmission = (await fetchOpenSubmissions(inspection)).platformSubmission;
+      assertInvariant(
+        activeSubmission &&
+          activeSubmission.id === savedSnapshot.draftSubmissionId &&
+          activeSubmission.versionId === savedSnapshot.versionId &&
+          LOCKED_VERSION_STATES.includes(activeSubmission.state) &&
+          (await countMatchingSubmissionItems(activeSubmission.id, savedSnapshot.versionId)) ===
+            1 &&
+          LOCKED_VERSION_STATES.includes(await verifyTargetVersionState(savedSnapshot)),
         "Submission not yet confirmed. Check status.",
       );
-      s.submitted = true;
-      finish();
-      return refresh();
+      savedSnapshot.submitted = true;
+      clearPendingStep();
+      return refreshLiveSummary();
     };
-    if (s.submitted || (ours && locked.includes(ours.state))) return verifyQueued();
-    if (!s.draft) {
-      ensure(!ours, "Unexpected review draft. Inspect before continuing.");
-      ensure(editable.includes(await targetState(s)), "Version is no longer editable");
-      begin({ kind: "draft" });
-      const { data } = await request("POST", reviewPath, {
+    if (
+      savedSnapshot.submitted ||
+      (platformSubmission && LOCKED_VERSION_STATES.includes(platformSubmission.state))
+    )
+      return verifyQueuedSubmission();
+    if (!savedSnapshot.draftSubmissionId) {
+      assertInvariant(!platformSubmission, "Unexpected review draft. Inspect before continuing.");
+      assertInvariant(
+        EDITABLE_VERSION_STATES.includes(await verifyTargetVersionState(savedSnapshot)),
+        "Version is no longer editable",
+      );
+      recordPendingStep({ kind: "draft" });
+      const { data: createdDraft } = await sendAscRequest("POST", REVIEW_SUBMISSIONS_ENDPOINT, {
         data: {
           type: "reviewSubmissions",
-          attributes: { platform: view.target.platform },
-          relationships: { app: { data: { type: "apps", id: view.target.appId } } },
+          attributes: { platform: inspection.target.platform },
+          relationships: { app: { data: { type: "apps", id: inspection.target.appId } } },
         },
       });
-      ensure(data && !Array.isArray(data) && data.id, "Draft creation is unconfirmed");
-      s.draft = data.id;
-      finish();
+      assertInvariant(
+        createdDraft && !Array.isArray(createdDraft) && createdDraft.id,
+        "Draft creation is unconfirmed",
+      );
+      savedSnapshot.draftSubmissionId = createdDraft.id;
+      clearPendingStep();
     }
-    const id = s.draft;
-    const draft = (await submissions(view)).ours;
-    ensure(
-      draft?.id === id &&
-        draft.state === "READY_FOR_REVIEW" &&
-        (!draft.versionId || draft.versionId === s.version),
+    const draftId = savedSnapshot.draftSubmissionId;
+    const liveDraft = (await fetchOpenSubmissions(inspection)).platformSubmission;
+    assertInvariant(
+      liveDraft?.id === draftId &&
+        liveDraft.state === "READY_FOR_REVIEW" &&
+        (!liveDraft.versionId || liveDraft.versionId === savedSnapshot.versionId),
       "Draft does not match the intended submission",
     );
-    if ((await items(id, s.version)) === 0) {
-      ensure(!s.linked, "Previously attached review item was removed");
-      begin({ kind: "item" });
-      await request("POST", "/v1/reviewSubmissionItems", {
+    if ((await countMatchingSubmissionItems(draftId, savedSnapshot.versionId)) === 0) {
+      assertInvariant(!savedSnapshot.linked, "Previously attached review item was removed");
+      recordPendingStep({ kind: "item" });
+      await sendAscRequest("POST", "/v1/reviewSubmissionItems", {
         data: {
           type: "reviewSubmissionItems",
           relationships: {
-            reviewSubmission: { data: { type: "reviewSubmissions", id } },
-            appStoreVersion: { data: { type: "appStoreVersions", id: s.version } },
+            reviewSubmission: { data: { type: "reviewSubmissions", id: draftId } },
+            appStoreVersion: { data: { type: "appStoreVersions", id: savedSnapshot.versionId } },
           },
         },
       });
     }
-    ensure((await items(id, s.version)) === 1, "Version not linked to the draft");
-    if (!s.linked) {
-      s.linked = true;
-      finish();
+    assertInvariant(
+      (await countMatchingSubmissionItems(draftId, savedSnapshot.versionId)) === 1,
+      "Version not linked to the draft",
+    );
+    if (!savedSnapshot.linked) {
+      savedSnapshot.linked = true;
+      clearPendingStep();
     }
-    const final = await refresh();
-    ensure(
-      final.inventoryMatchesReceipt &&
-        final.copyMatches &&
-        final.allAssetsReady &&
-        final.submission?.id === id &&
-        final.submission.state === "READY_FOR_REVIEW" &&
-        [...editable, "READY_FOR_REVIEW"].includes(await targetState(s)) &&
-        (await items(id, s.version)) === 1,
+    const preSubmitSummary = await refreshLiveSummary();
+    assertInvariant(
+      preSubmitSummary.inventoryMatchesReceipt &&
+        preSubmitSummary.copyMatches &&
+        preSubmitSummary.allAssetsReady &&
+        preSubmitSummary.submission?.id === draftId &&
+        preSubmitSummary.submission.state === "READY_FOR_REVIEW" &&
+        [...EDITABLE_VERSION_STATES, "READY_FOR_REVIEW"].includes(
+          await verifyTargetVersionState(savedSnapshot),
+        ) &&
+        (await countMatchingSubmissionItems(draftId, savedSnapshot.versionId)) === 1,
       "Draft, media or build changed before submission",
     );
-    begin({ kind: "submit" });
-    await request("PATCH", reviewPath + "/" + id, {
-      data: { type: "reviewSubmissions", id, attributes: { submitted: true } },
+    recordPendingStep({ kind: "submit" });
+    await sendAscRequest("PATCH", REVIEW_SUBMISSIONS_ENDPOINT + "/" + draftId, {
+      data: { type: "reviewSubmissions", id: draftId, attributes: { submitted: true } },
     });
-    return verifyQueued();
+    return verifyQueuedSubmission();
   } finally {
-    if (handle !== undefined) {
-      closeSync(handle);
-      unlinkSync(lock);
+    if (lockFd !== undefined) {
+      closeSync(lockFd);
+      unlinkSync(lockFilePath);
     }
   }
 }
-export { execute };
+
 if (import.meta.main) {
   try {
-    console.log(JSON.stringify(await execute(Bun.argv.slice(2)), null, 2));
+    console.log(JSON.stringify(await runPublishCommand(Bun.argv.slice(2)), null, 2));
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Publishing failed");
     process.exitCode = 1;

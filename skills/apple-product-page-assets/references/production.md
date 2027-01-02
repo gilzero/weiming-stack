@@ -26,10 +26,10 @@ Stop the specific recording with SIGINT and wait for the movie to finalize. Insp
 
 ## Mac window recording
 
-On macOS 15 or later with Screen Recording access, compile the [window recorder](../scripts/record-window.swift) into an ignored working directory. Set `SKILL` to this skill directory. Supply the bundle ID and PID of the intended app instance. The first run lists only its visible window IDs and bounds. Select the intended 16:9 window, for example 1216 × 684 points. Verify the chosen window with a still before recording.
+On macOS 15 or later with Screen Recording access, compile the [window recorder](../scripts/record-window.swift) into an ignored working directory. Set `SKILL_DIR` to this skill directory. Supply the bundle ID and PID of the intended app instance. The first run lists only its visible window IDs and bounds. Select the intended 16:9 window, for example 1216 × 684 points. Verify the chosen window with a still before recording.
 
 ```bash
-swiftc -parse-as-library "$SKILL/scripts/record-window.swift" -o "$WORK/record-window"
+swiftc -parse-as-library "$SKILL_DIR/scripts/record-window.swift" -o "$WORK/record-window"
 "$WORK/record-window" "$BUNDLE_ID" "$PID"
 "$WORK/record-window" "$BUNDLE_ID" "$PID" "$WINDOW_ID" 23 "$WORK/raw.mov"
 ```

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.bundle import ROOT, build
+from scripts.bundle import ROOT, build_release_archive
 
 
 class SetupTests(unittest.TestCase):
@@ -80,7 +80,7 @@ class SetupTests(unittest.TestCase):
 
     def test_invalid_adoption_fails_before_writes(self) -> None:
         self.claude.mkdir(parents=True)
-        broken = self.claude / "weixin-game"
+        broken = self.claude / "wechat-minigame"
         broken.symlink_to("./absent")
         self.setup_stack("--adopt", success=False)
         self.assertFalse(self.codex.exists())
@@ -104,7 +104,7 @@ class SetupTests(unittest.TestCase):
         self.setup_stack("--project", str(project), success=False)
 
     def test_archive_runs_independently(self) -> None:
-        archive = build(ROOT, self.home)
+        archive = build_release_archive(ROOT, self.home)
         destination = self.home / "extracted stack"
         subprocess.run(["unzip", "-q", archive, "-d", destination], check=True)
         root = destination / "weiming-stack"
@@ -122,9 +122,22 @@ class SetupTests(unittest.TestCase):
             env=self.environment,
         )
         self.assertIn("21.00", result)
-        self.assertTrue(os.access(self.codex / "weixin-game/scripts/wx-doc.sh", os.X_OK))
-        self.assertTrue((self.claude / "weixin-game/assets/starter/game.js").is_file())
+        self.assertTrue(os.access(self.codex / "wechat-minigame/scripts/wx-doc.sh", os.X_OK))
+        self.assertTrue((self.claude / "wechat-minigame/assets/starter/game.js").is_file())
         self.setup_stack("--uninstall")
         self.assertTrue((self.claude / "apple-ar").is_symlink())
         self.setup_stack("--uninstall", root=root)
         self.assertEqual(list(self.claude.iterdir()), [])
+
+    def test_prunes_dangling_retired_links_from_same_stack(self) -> None:
+        self.setup_stack()
+        retired = self.codex / "legacy-renamed-skill"
+        retired.symlink_to(ROOT / "skills/legacy-renamed-skill")
+        unrelated = self.codex / "external-broken"
+        unrelated.symlink_to(self.home / "somewhere-else")
+        status = self.setup_stack("--status")
+        self.assertIn("retired", status)
+        self.assertIn("legacy-renamed-skill", status)
+        self.setup_stack()
+        self.assertFalse(retired.exists() or retired.is_symlink())
+        self.assertTrue(unrelated.is_symlink())

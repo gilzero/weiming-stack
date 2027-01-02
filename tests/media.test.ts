@@ -90,7 +90,7 @@ beforeEach(() => {
   writePlan();
 });
 const versionLink = { type: "appStoreVersions", id: "version" };
-function version() {
+function mockVersionResource() {
   return {
     id: "version",
     attributes: {
@@ -101,34 +101,34 @@ function version() {
     },
   };
 }
-const localization = () => ({
+const mockLocalizationResource = () => ({
   id: "locale",
   attributes: { locale: plan.locale, promotionalText: state.copy },
 });
-function one(path: string) {
-  switch (path) {
+function mockFetchResource(resourcePath: string) {
+  switch (resourcePath) {
     case "/v1/apps/1234":
       return { attributes: { bundleId: plan.bundleId } };
     case "/v1/apps/1234/assetLibrary":
       return { id: "library", type: "appAssetLibraries" };
     case "/v1/appStoreVersions/version":
-      return version();
+      return mockVersionResource();
     case "/v1/appStoreVersions/version/build":
       return { id: state.buildId, attributes: { version: plan.build, processingState: "VALID" } };
     case "/v1/appStoreVersionLocalizations/locale":
-      return localization();
+      return mockLocalizationResource();
     default:
-      throw new Error("Unexpected GET " + path);
+      throw new Error("Unexpected GET " + resourcePath);
   }
 }
-function list(path: string) {
-  switch (path.split("?")[0]) {
+function mockFetchAllResources(resourcePath: string) {
+  switch (resourcePath.split("?")[0]) {
     case "/v1/appAssetLibraryRefData":
       return [{ attributes: rules }];
     case "/v1/apps/1234/appStoreVersions":
-      return [version()];
+      return [mockVersionResource()];
     case "/v1/appStoreVersions/version/appStoreVersionLocalizations":
-      return [localization()];
+      return [mockLocalizationResource()];
     case "/v1/appAssetLibraries/library/videos":
       return [];
     case "/v1/appAssetLibraries/library/images":
@@ -168,7 +168,7 @@ function list(path: string) {
           ]
         : [];
     default:
-      throw new Error("Unexpected list " + path);
+      throw new Error("Unexpected list " + resourcePath);
   }
 }
 type Body = {
@@ -181,8 +181,8 @@ type Body = {
     };
   };
 };
-function request(method: string, path: string, body: Body) {
-  const action = method + " " + path;
+function mockSendAscRequest(method: string, resourcePath: string, body: Body) {
+  const action = method + " " + resourcePath;
   state.writes.push(action);
   switch (action) {
     case "PATCH /v1/reviewSubmissions/original":
@@ -193,7 +193,7 @@ function request(method: string, path: string, body: Body) {
     case "DELETE /v1/appAssetLibraryPlacements/old1":
     case "DELETE /v1/appAssetLibraryPlacements/old2":
       if (state.failure === "before") throw new Error("Offline");
-      state.rows = state.rows.filter((id) => id !== path.split("/").at(-1));
+      state.rows = state.rows.filter((id) => id !== resourcePath.split("/").at(-1));
       if (state.failure === "after") throw new Error("Response lost");
       break;
     case "POST /v1/appAssetLibraryPlacements":
@@ -226,24 +226,24 @@ function request(method: string, path: string, body: Body) {
   return { data: null };
 }
 mock.module("../skills/apple-product-page-assets/scripts/asc.ts", () => ({
-  one,
-  list,
-  request,
-  digest: (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex"),
-  transfer: () => {
+  fetchResource: mockFetchResource,
+  fetchAllResources: mockFetchAllResources,
+  sendAscRequest: mockSendAscRequest,
+  sha256Hex: (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex"),
+  uploadLibraryAsset: () => {
     state.writes.push("transfer");
     throw new Error("Unexpected transfer");
   },
 }));
-const { run } = await import("../skills/apple-product-page-assets/scripts/assets.ts");
-const { execute } = await import("../skills/apple-product-page-assets/scripts/publish.ts");
-const publish = (command: string, ...args: string[]) => execute([command, file, receipt, ...args]);
+const { runAssetsCommand } = await import("../skills/apple-product-page-assets/scripts/assets.ts");
+const { runPublishCommand } = await import("../skills/apple-product-page-assets/scripts/publish.ts");
+const publish = (command: string, ...args: string[]) => runPublishCommand([command, file, receipt, ...args]);
 
 test("rejects empty and malformed plans offline", async () => {
   writePlan({ files: [] });
-  await expect(run(["check", file])).rejects.toThrow("at least one");
+  await expect(runAssetsCommand(["check", file])).rejects.toThrow("at least one");
   writePlan({ files: [{ path: "", type, group }] });
-  await expect(run(["check", file])).rejects.toThrow("path");
+  await expect(runAssetsCommand(["check", file])).rejects.toThrow("path");
 });
 test("a missing or failed final pin blocks all transfers", async () => {
   for (const assetId of ["missing", "blue"]) {
@@ -254,7 +254,7 @@ test("a missing or failed final pin blocks all transfers", async () => {
         { path: "blue.png", assetId, type, group },
       ],
     });
-    await expect(run(["upload", file, "1234"])).rejects.toThrow(
+    await expect(runAssetsCommand(["upload", file, "1234"])).rejects.toThrow(
       assetId === "missing" ? "Pinned asset missing" : "FAILED",
     );
   }
